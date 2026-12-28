@@ -183,6 +183,14 @@ export class Gestures {
     }
     const hit = this.hitPage(e.clientX, e.clientY);
     this.armHold(hit, p);
+    if (hit && !quiet && this.app.desk.guide.enabled) {
+      this.gesture = { mode:'guide', hit };
+      return;
+    }
+    if (this.app.desk.prefs.still) {
+      this.gesture = { mode:'pending', hit, zoomed, quiet, take:0, far };
+      return;
+    }
     if (hit && hit.uvx > 0.78 && !zoomed && !this.fan) {
       // grabbed near the fore-edge: lift the leaf right away
       const dir = hit.front ? +1 : -1;
@@ -221,6 +229,21 @@ export class Gestures {
     p.lt = now;
     const g = this.gesture;
 
+    if (g?.mode === 'guide') {
+      if (Math.hypot(p.x-p.x0,p.y-p.y0) > 6) {
+        clearTimeout(this.holdT);
+        if (!g.axis) g.axis = Math.abs(p.x-p.x0)>Math.abs(p.y-p.y0) ? 'x':'y';
+        if (g.axis === 'y') {
+          if (this.app.desk.guide.mode === 'fixed') {
+            if (Math.abs(p.y-(g.base ?? p.y0)) > 32) {
+              this.app.desk.guide.step(p.y < (g.base ?? p.y0) ? 1 : -1);
+              g.base = p.y;
+            }
+          } else this.app.desk.guide.point(p.x,p.y);
+        }
+      }
+      return;
+    }
     if (g && g.mode === 'pinch' && this.pointers.size >= 2) {
       const [a, b] = [...this.pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -298,6 +321,12 @@ export class Gestures {
     const gone = Math.hypot(dx, dy);
     if (g.mode === 'pending' && g.hand && !g.zoomed && now - p.t0 > HAND.soon) g.mode = 'none';
     if (g.mode === 'pending' && gone > g.far) {
+      if (this.app.desk.prefs.still && !g.zoomed && Math.abs(dx) > Math.abs(dy)) {
+        clearTimeout(this.holdT);
+        g.mode = 'none';
+        this.step(dx<0 ? 1 : -1);
+        return;
+      }
       // (beside the print, a drag toward the spine takes the page, as its edge does with the whole book in view)
       if (g.take && dx * g.take < 0 && Math.abs(dx) > Math.abs(dy) * 0.8 && this.startDrag(g.take, p.x0, p.y0, this.beyond(p.x0, p.y0))) {
         clearTimeout(this.holdT);
@@ -348,6 +377,16 @@ export class Gestures {
     if (!p) return;
     clearTimeout(this.holdT);
     const g = this.gesture;
+    if (g?.mode === 'guide') {
+      this.gesture = null;
+      if (e.type === 'pointercancel') return;
+      const guide = this.app.desk.guide;
+      if (g.axis === 'x' && Math.abs(p.x-p.x0)>42) this.step(p.x < p.x0 ? 1 : -1);
+      else if (!g.axis && (p.y < 62 || p.y > this.app.height-64)) this.app.ui.toggleChrome();
+      else if (!g.axis && guide.mode === 'fixed') guide.step(p.x>this.app.width/2?1:-1);
+      else if (!g.axis) guide.point(p.x,p.y);
+      return;
+    }
     if (g && g.mode === 'pick') {
       this.gesture = null;
       this.offerPicked();
@@ -469,6 +508,7 @@ export class Gestures {
 
   /** The mouse over the open book: only the page edge under it answers, the book itself lies still. */
   mouseHover(x, y) {
+    if (this.app.desk.prefs.still || this.app.desk.guide.mode) return;
     const h = this.hover;
     if (this.pickFlag(x, y)) {
       h.target = 0;

@@ -253,7 +253,7 @@ export class Lighting {
     if (!lit.length) this.at = goal; // (the next light lit starts where it belongs, no glide)
     else if (this.at !== goal) this.at = clamp(this.at + (goal ? dt : -dt) / 1.1, 0, 1);
     let fps = 0;
-    for (const s of lit) if (s.update(dt)) fps = Math.max(fps, s.fps);
+    for (const s of lit) if (s.update(dt) && (!app.desk.prefs.steady || s.settling)) fps = Math.max(fps, s.fps);
     if (this.at !== goal) fps = 30;
     // the pages turn dark as the book opens, and back as it closes
     const dusk = this.store.dark ? smoothstep(0.35, 0.9, this.at) : 0;

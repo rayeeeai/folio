@@ -144,7 +144,9 @@ export class Reader {
     this.lifted = this.fan = null;
     this.hover.target = this.hover.amount = 0;
     this.startView();
-    this.side = at != null ? this.sideWith(at) : this.meta.side ?? (saved ? 0 : 1); // (a new book: its first leaf)
+    const spotPage = this.meta.readProgress?.pages===this.meta.pages ? this.meta.readProgress.page : this.meta.readSpot?.page;
+    this.side = at != null ? this.sideWith(at) :
+      spotPage && this.spreadWith(spotPage) === saved ? this.sideWith(spotPage) : this.meta.side ?? (saved ? 0 : 1); // (a new book: its first leaf)
     this.zoom = this.zoomTarget = 1;
     this.pan.set(0, 0);
     this.panTarget.set(0, 0);
@@ -240,6 +242,7 @@ export class Reader {
     this.meta.openedAt = Date.now();
     store.putBook(this.meta).catch(() => {});
     app.ui.setReading(true, this);
+    app.desk.start(at);
     this.updateBar();
     app.invalidate();
   }
@@ -247,6 +250,7 @@ export class Reader {
 
   close() {
     if (!this.active || this.phase === 'closing') return;
+    this.app.desk.end();
     this.showShelf(true);
     // whatever is in the air lands where it was going (a leaf in your hand, on the nearer side)
     this.lifted = null;
@@ -407,7 +411,7 @@ export class Reader {
   // =============================================================== frame
   update(dt, time) {
     if (!this.active) return false;
-    this.tl += dt;
+    this.tl += this.app.desk.prefs.still && this.phase !== 'reading' ? 2 : dt;
     let busy = false;
     const P = this.poses;
     const d = this.d;
@@ -446,7 +450,7 @@ export class Reader {
       // reading
       this.readPose(P.c);
       const r = this.root;
-      const k = 1 - Math.exp(-dt * 10);
+      const k = this.app.desk.prefs.still ? 1 : 1 - Math.exp(-dt * 10);
       r.position.lerp(P.c.pos, k);
       r.quaternion.slerp(P.c.quat, k);
       r.scale.setScalar(lerp(r.scale.x, P.c.scale, k));
@@ -877,6 +881,8 @@ export class Reader {
   goToPage(page) {
     if (!this.active) return;
     page = clamp(page, firstInside(this.d.from), this.d.pages);
+    this.app.desk.pending = page;
+    this.app.desk.invalidate();
     this.jumpTo(this.spreadWith(page), this.sideWith(page));
   }
 
@@ -955,6 +961,7 @@ export class Reader {
 
   // =============================================================== tools & bar
   setTool(tool) {
+    if (tool && this.app.desk.guide.mode) this.app.desk.guide.set(null);
     this.tool = this.tool === tool ? null : tool;
     if (!this.tool) this.app.ui.toggleInkPop(false);
     this.hover.target = 0;

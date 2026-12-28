@@ -141,6 +141,10 @@ async function join(mine, was, marks, theirs) {
       doc.destroy();
     }
   } else relay(was, fromOf(mine)); // (its places counted as they are here)
+  const tabs = new Map((was.stickies || []).map(n=>[n.id,n]));
+  for (const note of mine.stickies || []) tabs.set(note.id,note);
+  if (tabs.size) mine.stickies = [...tabs.values()];
+  mine.readSeconds = Math.max(was.readSeconds || 0,mine.readSeconds || 0);
   const flags = new Set([...(mine.bookmarks || []), ...(was.bookmarks || [])]);
   mine.bookmarks = [...flags].sort((a, b) => a - b);
   const names = { ...(was.flagNames || {}), ...(mine.flagNames || {}) };
@@ -149,6 +153,10 @@ async function join(mine, was, marks, theirs) {
   if ((was.openedAt || 0) > (mine.openedAt || 0)) {
     mine.spread = was.spread;
     mine.openedAt = was.openedAt;
+    mine.readSpot = was.readSpot;
+    mine.readProgress = was.readProgress;
+    if (was.focusTerms != null) mine.focusTerms = was.focusTerms;
+    if (was.room) mine.room = was.room;
   }
   await store.putBook(mine);
   let added = 0;

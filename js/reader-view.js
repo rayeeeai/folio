@@ -462,7 +462,7 @@ export class View {
     const z0 = this.zoom;
     this.steer();
     const hand = !this.riding && this.gesture ? this.gesture.mode : '';
-    if ((hand === 'pan' && !this.nearing) || (hand === 'pinch' && !this.gesture.hand)) {
+    if (this.app.desk.prefs.still || (hand === 'pan' && !this.nearing) || (hand === 'pinch' && !this.gesture.hand)) {
       const moved = this.zoom !== this.zoomTarget || this.pan.x !== this.panTarget.x || this.pan.y !== this.panTarget.y;
       this.zoom = this.zoomTarget;
       this.pan.copy(this.panTarget);

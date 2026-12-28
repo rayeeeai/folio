@@ -8,6 +8,8 @@ const dot = (x, y, r = 1.15) => `<circle cx="${x}" cy="${y}" r="${r}" fill="curr
 const BOOK = 'M12 20c-2.3-1.4-5-1.7-8.2-1.2v-8.6c3.2-.5 5.9-.2 8.2 1.2 2.3-1.4 5-1.7 8.2-1.2v8.6C17 18.3 14.3 18.6 12 20zM12 11.4V20';
 
 export const ICON = {
+  note: svg('<path d="M5 3.8h14a1 1 0 0 1 1 1v9.4l-6 6H5a1 1 0 0 1-1-1V4.8a1 1 0 0 1 1-1ZM14 20v-5a1 1 0 0 1 1-1h5M8 8h8M8 12h3"/>'),
+  compare: svg('<rect x="2.8" y="4.5" width="7.5" height="15" rx="1.4"/><rect x="13.7" y="4.5" width="7.5" height="15" rx="1.4"/>'),
   // the library
   index: svg(`<path d="M9.2 6.4h11M9.2 12h11M9.2 17.6h11"/>${dot(4.8, 6.4)}${dot(4.8, 12)}${dot(4.8, 17.6)}`),
   arrange: svg('<path d="M8 19.2V5M4.2 8.8 8 5l3.8 3.8M16 4.8V19M12.2 15.2 16 19l3.8-3.8"/>'),

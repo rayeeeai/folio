@@ -16,11 +16,52 @@
 <link rel="preload" href="fonts/folio-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+<link rel="stylesheet" href="css/study.css">
 </head>
 <!-- .s: only on the shelf; .r: only while a book is open. Icons and names: ui.js -->
 <body data-theme="light" data-mode="shelf">
 <canvas id="stage" aria-label="Bookshelf"></canvas>
 
+<div id="page-cues" hidden></div>
+<div id="link-hint" hidden></div>
+<canvas id="reading-mask" hidden aria-hidden="true"></canvas>
+<div id="reading-strip" hidden></div>
+<div id="guide-live" class="study-sr" aria-live="polite"></div>
+<div id="note-tabs"></div>
+<aside id="paper-note" aria-label="Sticky note" hidden></aside>
+<button type="button" class="r" id="read-progress"></button>
+<nav id="guide-controls" hidden aria-label="Focus controls">
+  <button data-do="prev" data-i="up" data-n="Previous line"></button>
+  <button data-do="next" data-i="down" data-n="Next line"></button>
+  <button data-do="settings" id="guide-label" aria-label="Focus settings"></button>
+  <button data-do="auto" id="guide-auto" aria-label="Auto advance" aria-pressed="false"></button>
+  <button data-do="exit" data-i="close" data-n="Exit focus"></button>
+</nav>
+<section id="companion" hidden aria-label="Reference book">
+  <header>
+    <button id="ref-name" data-ref="book"></button>
+    <button id="ref-link" data-ref="link" title="Link page turns" aria-pressed="false">Link</button>
+    <button id="ref-zoom" data-ref="zoom" data-i="loupe" data-n="Zoom reference"></button>
+    <button data-ref="close" data-i="close" data-n="Close reference"></button>
+  </header>
+  <div id="reference-page"></div>
+  <div id="web-page" hidden>
+    <div class="web-actions">
+      <a id="web-out" target="_blank" rel="noreferrer noopener">Open externally ↗</a>
+      <button id="web-close" data-ref="close-web" aria-label="Close web page" data-i="close"></button>
+    </div>
+    <div id="web-frame"></div>
+    <small>Some websites block previews. Use Open externally if needed.</small>
+  </div>
+  <span id="ref-state" role="status"></span>
+  <footer>
+    <button id="ref-prev" data-ref="prev" data-i="left" data-n="Previous reference page"></button>
+    <input type="number" id="ref-num" min="1" aria-label="Reference page">
+    <span id="ref-total"></span>
+    <button id="ref-next" data-ref="next" data-i="right" data-n="Next reference page"></button>
+  </footer>
+</section>
+<div id="divider" hidden tabindex="0" role="separator" aria-label="Resize books"></div>
 <header id="bar">
   <div class="cap">
     <button type="button" class="ib r" id="rb-close" data-i="left" data-n="Back to the shelf"></button>
@@ -30,6 +71,7 @@
   </div>
   <button type="button" id="bar-name" hidden></button>
   <div class="cap">
+    <button type="button" class="ib r toggle" id="study-btn" data-i="lines" data-n="Reading tools" aria-pressed="false"></button>
     <button type="button" class="ib r" id="rb-bookmark" data-i="flag" data-n="Bookmark" aria-pressed="false"></button>
     <button type="button" class="ib" id="type-btn" data-i="type" data-n="Type" aria-pressed="false" hidden></button>
     <button type="button" class="ib" id="details-btn" data-i="info" data-n="About this book"></button>
@@ -66,6 +108,7 @@
     <button type="button" id="rb-eraser" data-tool="eraser" aria-pressed="false"></button>
   </div>
   <div class="tray-more">
+    <button type="button" class="ib" id="new-note" data-i="note" data-n="Add a sticky note"></button>
     <button type="button" class="ib" id="rb-undo" data-i="undo" data-n="Undo" disabled></button>
     <button type="button" class="ib" id="rb-redo" data-i="redo" data-n="Redo" hidden></button>
     <button type="button" class="ib" id="rb-mag" data-i="glass" data-n="Reading glass" aria-pressed="false"></button>
@@ -103,6 +146,7 @@
 </div>
 
 <div class="pop" id="picked" role="group" aria-label="These words" hidden>
+  <button type="button" class="ib" id="note-picked" data-i="note" data-n="Add a sticky note"></button>
   <button type="button" class="ib" data-act="copy" data-i="copy" data-n="Copy"></button>
   <button type="button" class="ib" data-mark="yellow"><i class="dot"></i></button>
   <button type="button" class="ib" data-mark="pink"><i class="dot"></i></button>

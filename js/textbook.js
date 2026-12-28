@@ -2,6 +2,7 @@
 // like any other. What it was made from is kept, so it can be set again in another way: your place, the bookmarks and what is
 // highlighted go with the words, and what you wrote by hand with the line it stands beside.
 
+import { relocate } from './study/units.js';
 import { fromOf, leavesOf, pagesAt, spreadOf, startOf } from './leaves.js';
 import { openPdf, readOutline } from './pdfdoc.js';
 import * as store from './store.js';
@@ -247,6 +248,9 @@ export async function resetBook(meta, choice, { ready = null, step = null } = {}
     doc = await openPdf(made.pdf.slice());
     gone = await carry({ meta, marks, blob: old.blob, map: old.map }, { doc, map: made.map, rtl: made.rtl, pages: made.pages });
     const vp = (await doc.getPage(Math.min(doc.numPages, made.front + 1))).getViewport({ scale: 1 });
+    const move = item => relocate(item,new Places(old.map,!!meta.rtl),new Places(made.map,made.rtl),meta.pageH,vp.height);
+    if (meta.stickies) meta.stickies = meta.stickies.map(move);
+    if (meta.readSpot) meta.readSpot = move(meta.readSpot);
     meta.pageW = vp.width;
     meta.pageH = vp.height;
     meta.aspect = vp.width / vp.height;

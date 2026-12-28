@@ -1,5 +1,6 @@
 // Folio — app bootstrap: renderer, scene, lights, camera framing, input routing, library state.
 
+import { Desk } from './study/desk.js';
 import * as THREE from 'three';
 import { Shelf, SHELF_Z } from './shelf.js';
 import { Reader } from './reader.js';
@@ -130,6 +131,7 @@ class App {
     this.reader = new Reader(this);
     this.lighting = new Lighting(this);
     this.magnifier = new Loupe();
+    this.desk = new Desk(this);
     this.shelf.onSelect = (e) => this.onSelect(e);
     this.setTheme(null, true);
     this.ui.setSortLabel(this.arrangeLabel());
@@ -200,8 +202,18 @@ class App {
   }
 
   resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    let w = window.innerWidth, h = window.innerHeight;
+    if (this.desk?.compare.active) {
+      const r = this.reader;
+      if (!r.solo && !this.desk.moving() && this.desk.current) r.side = r.sideWith(this.desk.current);
+      [w,h] = this.desk.compare.layout(w,h);
+    }
+    document.body.style.setProperty('--desk-w',w+'px');
+    document.body.style.setProperty('--desk-h',h+'px');
+    document.body.toggleAttribute('data-narrow',w < 745);
+    document.body.toggleAttribute('data-small',w < 435);
+    document.body.toggleAttribute('data-tiny',w < 364);
+    this.desk?.invalidate();
     this.w = w;
     this.h = h;
     this.lightRate = 30; // how often a second moving light is drawn; frame() lowers it where the device can't keep up
@@ -504,12 +516,15 @@ class App {
   // ---------------------------------------------------------------- paper
   /** A book's paper, ready for the renderer: its own, or the library's (paper.js). */
   paperFor(meta) {
-    return resolvePaper(meta.paper || (meta.text && meta.text.sheet) || this.libraryPaper, {
+    const paper = resolvePaper(meta.paper || (meta.text && meta.text.sheet) || this.libraryPaper, {
       scanTone: meta.pageTone || null,
       lived: this.livingWear ? this.livedWear(meta) : 0,
       type: fromType(meta),
       strong: this.strongThrough,
     });
+    if (this.desk?.prefs.opaque) paper.showThrough = 0;
+    if (this.desk?.prefs.matte) paper.roughness = 1;
+    return paper;
   }
 
   /**
@@ -1344,7 +1359,7 @@ class App {
       // the mouse near the top or the bottom brings the bars; while you're close to the text, only right at the edge, and if it stays
       const near = this.reader.zoomed;
       clearTimeout(this.edgeT);
-      if (e.clientY < (near ? 60 : 80) || e.clientY > this.height - (near ? 60 : 110)) {
+      if (e.target === this.canvas && (e.clientY < (near ? 60 : 80) || (!this.desk.guide.mode && e.clientY > this.height - (near ? 60 : 110)))) {
         if (near && this.ui.chromeHidden) this.edgeT = setTimeout(() => this.reader.isOpen && this.ui.pokeChrome(), 200);
         else this.ui.pokeChrome();
       }
@@ -1484,7 +1499,7 @@ class App {
   onWheel(e) {
     e.preventDefault();
     if (this.reader.isOpen) {
-      this.reader.wheel(e);
+      if (!this.desk.guide.wheel(e)) this.reader.wheel(e);
       return;
     }
     // in the bookcase, a vertical wheel moves between shelves (one shelf per gesture)
@@ -1499,6 +1514,9 @@ class App {
   }
 
   onKey(e) {
+    if (this.desk.key(e)) return e.preventDefault();
+    if (this.desk.notes.current) return;
+    if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (this.reader.isOpen && !READING_KEYS.has(e.key)) this.ui.pokeChrome();
@@ -1636,6 +1654,7 @@ class App {
       this.stage.stale = true;
       busy = true;
     }
+    this.desk.frame(busy || this.dirty > 0);
     if (busy) this.dirty = Math.max(this.dirty, 2);
     // a light alone needs only the frames it asks for (flames, leaves and rain 30 a second, or 15 where that is
     // hard work, a lamp none): kinder to the battery during a long sitting

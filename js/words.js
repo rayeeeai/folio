@@ -105,6 +105,9 @@ export class Words {
   /** The PDF is there: its words are read in the background. */
   readText(doc) {
     this.text.start(doc);
+    const desk = this.app.desk;
+    if (desk.guide.mode && desk.guide.loading) desk.guide.select(desk.here(),desk.guide.nextPage<0);
+    desk.invalidate();
   }
 
   /** More of it has been read. */
@@ -341,7 +344,11 @@ export class Words {
 
   /** Let go: what can be done with it is shown beside it. */
   offerPicked() {
-    if (this.picked) this.app.ui.showPicked();
+    if (this.picked) {
+      const {page, wash, a} = this.picked;
+      this.app.desk.remember(page,(wash[0].y0+wash[0].y1)/2,a);
+      this.app.ui.showPicked();
+    }
   }
 
   /** What is picked up as the screen shows it: { l, r, t, b }, or null. */

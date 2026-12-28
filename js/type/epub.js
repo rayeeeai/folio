@@ -676,7 +676,12 @@ class Cutter {
         // (the way back from a note, by itself)
         if (this.inNote && k.tag === 'a' && k.a.href && /^[\s\d[\]().*†‡↩↑⏎^\ufe0e-]*$/u.test(textOf(k))) continue;
         const lang = (k.a['xml:lang'] || k.a.lang || '').split('-')[0].toLowerCase();
+        const first = out.length, offset = out[first-1]?.t?.length || 0;
         go(k, this.style(k, css, s), lang || l);
+        if (k.tag === 'a' && /^https?:\/\//i.test(k.a.href)) {
+          const label = ((out[first-1]?.t || '').slice(offset)+out.slice(first).map(r=>r.t||'').join('')).trim();
+          if (label) (out[first-1] || out[first]).webLinks = [...((out[first-1] || out[first]).webLinks || []),{label,url:k.a.href}];
+        }
       }
     };
     go(node, c.s, c.l);

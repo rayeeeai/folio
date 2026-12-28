@@ -16,7 +16,8 @@ import { SKIN_TILES, coverPic, spinePic, spineSize, tile } from './ui-pictures.j
 const bytes = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round((n || 0) / 1e3))} KB`);
 const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base', numeric: true });
 const books = (n) => `${n} ${n === 1 ? 'book' : 'books'}`;
-const read = (m) => (m.pages ? Math.min(100, Math.round((100 * readTo(m)) / m.pages)) : 0);
+const read = (m) => m.readProgress?.pages === m.pages && m.readProgress && Number.isFinite(m.readProgress.percent)
+  ? Math.max(0,Math.min(100,m.readProgress.percent)) : (m.pages ? Math.min(100, Math.round((100 * readTo(m)) / m.pages)) : 0);
 
 /** A bin that asks before it acts: ✓ does it, × doesn't. */
 const binRow = (act, name, sure) => `<div class="confirm" data-ask="${act}">
@@ -45,6 +46,9 @@ export class PanelUI {
     });
     toggle('details-btn', 'details', () => this.openDetails(this.app.currentMeta()));
     toggle('type-btn', 'type', () => this.openType());
+    this.panelBody.addEventListener('click', e => {
+      if (e.target.closest('#study-settings')) this.app.desk.panel();
+    });
     toggle('settings-btn', 'settings', () => this.openSettings());
     $('panel-close').addEventListener('click', () => this.closePanel());
     // (a book's own head scrolls away: then its name stands beside the ×, on a strip of its own)
@@ -244,6 +248,7 @@ export class PanelUI {
       `<div class="seg" role="tablist"><button type="button" role="tab" data-tab="app" aria-label="Settings">${ICON.settings}</button><button type="button" role="tab" data-tab="help" aria-label="How to">${ICON.help}</button></div>
        <div data-pane="app">
          <section><h3>Paper</h3><div id="pe-lib"></div></section>
+         <section><button class="desk-action" id="study-settings">${ICON.lines}Reading tools${ICON.right}</button></section>
          <section><div class="line"><span>Wears as you read</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="Books wear as you read them"></button></div>
          <div class="line"><span>Strong shine-through</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="The other side’s print shows through more strongly"></button></div></section>
          <section><h3>New books</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="Binding for new books">${this.kinds(defaultBinding(), '#6b2238')}</div></section>

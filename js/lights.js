@@ -93,6 +93,7 @@ export class Light {
   }
   /** Liveliness after the system's "reduce motion". */
   get lively() {
+    if (this.app.desk?.prefs.steady) return 0;
     const l = this.s.liveliness ?? 1;
     return this.reduced ? Math.min(l, 0.3) : l;
   }
@@ -124,7 +125,7 @@ export class Light {
 
   update(dt) {
     if (!this.active) return false;
-    this.time += dt;
+    if (!this.app.desk.prefs.steady) this.time += dt;
     this.stateT += dt;
     if (this.isBurning) this.elapsed += dt;
     const next = (s) => {

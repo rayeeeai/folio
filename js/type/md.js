@@ -30,7 +30,12 @@ function spans(src, notes) {
       if (m[1]) push(m[1], st);
       else if (m[3] !== undefined) notes.sections && /^\d{1,4}(?:\.\d{1,3})*\.?[a-f]?$/.test(m[3].trim()) ? runs.push({ t: m[3].trim().replace(/^(\d+)\.([a-f])$/, '$1$2'), s: SUP | LNUM, sec: 1 }, { t: '\u2009', s: 0, sec: 1 }) : push(m[3].trim(), st);
       else if (m[5] !== undefined) notes.has('m' + m[5]) ? runs.push({ n: 'm' + m[5] }) : push(m[0], st);
-      else if (m[6] !== undefined) go(m[6], st);
+      else if (m[6] !== undefined) {
+        const first = runs.length;
+        go(m[6], st);
+        const url = m[0].slice(m[6].length+3,-1).split(/\s+/)[0];
+        if (runs[first] && /^https?:\/\//i.test(url)) runs[first].webLinks = [{label:runs.slice(first).map(r=>r.t||'').join('').trim(),url}];
+      }
       else if (m[7]) push(m[7].replace(/^mailto:/, ''), st);
       else if (/^<br/i.test(m[0]) || m[0] === '\n') runs.push({ br: 1 });
       else if (m[9] !== undefined) go(m[9], st | B);

@@ -97,6 +97,22 @@ function mapOf(made, story) {
   };
 }
 
+// Preserve external labels only on the pages containing their source block.
+function pageLinks(made,story) {
+  const links = {};
+  made.spots.forEach((lines,i)=>{
+    const seen = new Set();
+    for (const [b] of lines) {
+      if (seen.has(b)) continue;
+      seen.add(b);
+      for (const r of story.blocks[b]?.runs || []) {
+        if (r.webLinks) (links[i+1] ||= []).push(...r.webLinks);
+      }
+    }
+  });
+  return links;
+}
+
 async function set({ key, file, choice, only = 0, cover = false }, step) {
   const story = await storyOf(key, file, (x) => step(0.3 * x));
   if (!story) return { need: true };
@@ -112,7 +128,7 @@ async function set({ key, file, choice, only = 0, cover = false }, step) {
     rtl: !!made.rtl,
     style: look.id,
     sheet: look.sheet || (look.paper ? { type: look.paper } : null),
-    ...(only ? {} : { map: mapOf(made, story), about: about(story) }),
+    ...(only ? {} : { map: mapOf(made, story), about: {...about(story),links:pageLinks(made,story)} }),
     ...(cover && story.cover && story.cover.bytes ? { cover: { type: story.cover.type, bytes: story.cover.bytes.slice() } } : {}),
   };
 }

@@ -239,6 +239,16 @@ export class Turning {
       return false;
     }
     this.dropPicked();
+    if (this.app.desk.prefs.still) {
+      this.s += dir;
+      this.side = this.sideOf(this.s,dir > 0 ? 0 : 1);
+      this.noteTurn(k);
+      this.home();
+      this.onSpreadChanged();
+      this.app.ui.restChrome();
+      this.app.invalidate();
+      return true;
+    }
     const before = this.flights[n - 1];
     const age = before && before.mode === 'auto' ? Math.min(0, before.age - APART) : 0;
     // a light leaf floats down a little longer, a heavy one falls sooner
@@ -276,6 +286,12 @@ export class Turning {
     this.dropPicked();
     this.lifted = null;
     this.prefetchSpread(s1, 0);
+    if (this.app.desk.prefs.still) {
+      this.s = s1;
+      this.onSpreadChanged();
+      this.app.invalidate();
+      return;
+    }
     this.app.lighting.gust(dir, 1.15);
     if (count <= 3) {
       const gap = count > 1 ? 0.055 + 0.06 / (count - 1) : 0;
