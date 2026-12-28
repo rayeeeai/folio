@@ -176,3 +176,20 @@ body[data-guided] #tray-mini {visibility:hidden}
 .flag-sides button {flex:1;border-radius:10px;min-height:37px;font-size:15px}
 .flag-sides button[aria-pressed=true] {background:var(--panel);box-shadow:0 1px 5px #0002}
 .flag-sides button:disabled {opacity:.4}
+
+.ink-choices {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.ink-choices button {display:grid;justify-items:center;gap:3px;padding:9px 1px;font-size:13px;border-radius:12px;background:var(--fill);color:var(--text2)}
+.ink-choices i {font:21px/1.15 var(--serif);color:var(--fg)}
+.ink-choices span {opacity:.42}
+.ink-choices mark {background:#e7b53d80;color:inherit;border-radius:3px}
+.ink-choices [aria-pressed=true] {box-shadow:inset 0 0 0 1.5px currentColor;color:var(--fg)}
+#ink-help {margin:7px 0 3px;font-size:13px}
+#reading-strip mark.strong {font-weight:750;background:none}
+#reading-strip mark.soft {background:none;opacity:.78}
+#reading-strip mark.muted {background:none;opacity:.53}
+#guide-speak[aria-pressed=true] {background:var(--fg);color:var(--panel)}
+.speech-settings {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.speech-settings details[open] {width:100%}
+.speech-settings small {margin-left:8px}
+#voice-choice {width:100%;border:0;background:var(--fill);color:var(--fg);padding:9px;border-radius:9px;font:inherit}
+@media(max-width:400px){#guide-controls button{min-width:35px}#guide-label{padding:0 4px;font-size:13px}}

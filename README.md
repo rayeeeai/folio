@@ -9,15 +9,17 @@ This fork adds optional reading aids to [proclus381’s Folio](https://github.co
 1. Add a PDF, EPUB, Markdown or plain text file. Select the book and press **Enter** to open it.
 2. Press **F**, then tap a line to place the reading guide. Use **↑** and **↓** to step through the page. Press **Space** to start or pause automatic advance.
 3. Press **I** while reading or use the first switch in **Reading tools → Info Highlight**. Expand **Words, numbers and custom terms** to choose what stands out. On the shelf, go to **Settings → Reading tools**.
-4. Press **N** to leave a note or **D** to put a second book beside the first. **Esc** dismisses the current tool or closes the book.
+4. Press **V** to start or stop reading aloud. Tap the current line to repeat it or another line to continue from there.
+5. Press **N** to leave a note or **D** to put a second book beside the first. **Esc** dismisses the current tool or closes the book.
 
 ## What changed
 
 | Feature | How it works |
 | --- | --- |
-| Focus reading | Follow one, three or five lines, a sentence or a paragraph. Fixed gaze brings successive lines to the same spot. Adjust mask color, opacity and pace. At 100% opacity the surrounding print disappears. |
+| Focus reading | Follow one, three or five lines, a sentence or a paragraph. Fixed gaze brings successive lines to the same spot. Adjust mask color, opacity and pace. At 100% mask opacity the surrounding print disappears. For a lighter effect choose **Paragraph** and **Fade surrounding text** to keep the surrounding paper visible. |
 | Low stimulation | Turn on reduced motion, steady illumination, matte paper and reduced show-through together or individually. Reduced motion defaults to the system preference. |
-| Info Highlight | Amber marks suggested keywords, blue marks numbers and dates, and pink marks literal terms saved for the book. Adjust keyword density or disable a category. The marks are temporary and leave the PDF and pen annotations unchanged. |
+| Info Highlight | **Marker** uses amber for keywords, blue for figures and pink for custom terms. **Contrast** keeps key words dark and softens other words. **Word starts** adds weight to the first part of English words and keeps short Chinese words together. These effects leave the document and pen marks intact. |
+| Read aloud | Follow the current guide or start in sentence mode. Use **Voice and speed** to pick a local voice and adjust playback from 60% to 180%. A compatible voice can highlight the current word. Other voices follow the selected line, sentence or paragraph. |
 | Sticky notes | Start from a text selection, the current focus line or a page. Choose a color and press the check mark, press **Esc** or click outside to pin it. Drag the paper to move it, even across the gutter. Click to edit and press **−** to fold it into a tab. Closing an empty note discards it. |
 | Bookmark position | Press **B** to mark the spread. Drag the red bookmark along the top of either available leaf, or use **Reading tools → Bookmark position** to choose a side and adjust the distance from the spine. Each spread remembers its own position. |
 | Covers and spines | Folio uses a nonblank PDF first page or an embedded EPUB cover. It also looks for cover documents and single illustrations on EPUB title pages. The spine picks up the dominant color across the cover. Books without usable artwork get a generated binding. A PDF first page that looks like body text remains readable inside. |
@@ -30,9 +32,17 @@ This fork adds optional reading aids to [proclus381’s Folio](https://github.co
 
 The guide and highlights share character coordinates from the document’s text layer. A manual ruler is available on image-only pages. There is no OCR or PDF reflow. Columns, headers, unusual fonts and the document’s reading order can affect text selection and sentence boundaries.
 
-**Reading tools → Focus → Skip diagram labels** is on by default. It skips likely axis ticks, isolated numbers and short labels inside illustrations. The filter uses text patterns and available image bounds. It can miss labels or skip a standalone numeric answer, so turn it off for tables and exercises where every value matters. Search, copy and explicit highlight terms still use the full text.
+**Reading tools → Focus → Skip headers, footers and notes** defaults to on. For typeset books, the guide, narrator and highlights use the saved layout to separate running heads, page numbers and footnotes from body text. The guide follows the printed order on a single column. Imported PDFs use position, size and spacing clues. Turn the filter off to read the notes. Search and copy still use the original text.
+
+For an EPUB already on the shelf, open **Type (Aa) → Refresh EPUB layout** once to fit inline glyph images to the surrounding type. This can change pagination. Review the prompt about handwriting before proceeding. New imports apply the fix automatically. Filtering running heads does not require a layout refresh.
+
+**Reading tools → Focus → Skip diagram labels** is on by default. It skips likely axis ticks, isolated numbers and short labels inside illustrations. The filter uses text patterns and available image bounds. It can miss labels or skip a standalone numeric answer, so turn it off for tables and exercises where every value matters. Explicit terms can still match diagram labels.
 
 The highlighting controls take inspiration from [Info Highlight](https://info-lens.app/info-highlight). This implementation runs locally using word segmentation, length, repetition, numbers and your own terms. It uses no language model and sends no passages to an analysis service. For exact matches, enter up to 32 comma-separated terms.
+
+Word starts uses the browser’s word segmenter. Chinese two-character content words stay whole and longer terms get an emphasized beginning. Isolated Han characters are left alone. Word boundaries can vary with browser and language.
+
+The optional listening controls draw on [ReadLens’s reading guide](https://readlens.live/zh/guides/adhd-reading.html). Folio uses only voices that the browser [reports as local](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService). A system voice for the target language is required. Opening Reading tools or hiding the tab stops speech. Images without a text layer cannot be spoken.
 
 PDF link annotations and visible HTTP(S) URLs are supported. New Markdown and EPUB imports also preserve external link labels when they can be matched to the typeset page. Wrapped URLs, repeated labels, older imports and heavily restyled text can lose a match. Hovering does not fetch the destination. Opening a link contacts the site. Some sites block embedding or need features disabled in the sandbox. Use **Open externally** for those sites.
 
@@ -62,6 +72,7 @@ Run the cache script after changing runtime files and commit the resulting `sw.j
 - [Reading tools](js/study/desk.js) coordinates controls, time, saved places and lighting.
 - [Guide](js/study/guide.js) and [text units](js/study/units.js) handle navigation and masks.
 - [Page layer](js/study/layer.js) and [signals](js/study/signals.js) locate links and highlights.
+- [Reading order](js/study/flow.js) and [narration](js/study/speech.js) keep print, guides and speech aligned.
 - [Notes](js/study/notes.js) and [comparison](js/study/compare.js) manage paper tabs and the reference panel.
 
 ## Attribution

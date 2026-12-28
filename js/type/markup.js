@@ -173,7 +173,7 @@ export function textOf(node) {
   return s;
 }
 
-const WANT = /^(font-style|font-weight|font-variant|font-variant-caps|text-align|text-indent|margin|margin-left|margin-top|display|letter-spacing|vertical-align|text-transform|page-break-before|break-before|font-size)$/;
+const WANT = /^(font-style|font-weight|font-variant|font-variant-caps|text-align|text-indent|margin|margin-left|margin-top|display|letter-spacing|vertical-align|text-transform|page-break-before|break-before|font-size|height)$/;
 /** The rules of a style sheet that say something about how text is set: [{ parts: [{ tag, cls, id }], set, w }]. */
 export function parseCss(src) {
   const out = [];

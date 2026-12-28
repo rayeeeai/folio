@@ -1,6 +1,7 @@
 import { boxes, letterAt } from '../text.js';
 import { clamp } from '../anim.js';
 import { $ } from '../ui-common.js';
+import { Narrator } from './speech.js';
 import { readingText } from './flow.js';
 import { units, delay } from './units.js';
 
@@ -15,8 +16,10 @@ export class Guide {
     this.mask = $('reading-mask');
     this.strip = $('reading-strip');
     this.controls = $('guide-controls');
+    this.speech = new Narrator(this);
     this.controls.onclick = e => {
       const act = e.target.closest('button')?.dataset.do;
+      if (act === 'speak') this.speech.toggle();
       if (act === 'exit') { this.set(null); desk.ui.pokeChrome() }
       if (act === 'auto') this.play(!this.auto);
       if (act === 'settings') desk.panel();
@@ -65,8 +68,9 @@ export class Guide {
 
   select(page, end = false) {
     const r = this.r, mark = r.meta.readSpot;
+    this.speech.cancel();
     this.page = page;
-    this.text = readingText(r.text.words(page),this.prefs.skipLabels);
+    this.text = readingText(r.text.words(page),this.prefs.skipLabels,this.prefs.skipMargins);
     this.loading = !this.text && (!r.text.doc || r.text.asked.has(page));
     if (this.loading && r.text.doc) {
       const source = r.text;
@@ -80,9 +84,15 @@ export class Guide {
     this.index = end ? Math.max(0,this.list.length-1) : 0;
     this.free = end ? .91 : .09;
     if (mark?.page === page && !this.nextPage && this.list.length) {
-      const idx = mark.offset == null ? -1 : this.list.findIndex(u=> u.b > mark.offset);
+      const idx = mark.offset == null ? -1 : this.list.findIndex(u=> u.a<=mark.offset && u.b > mark.offset);
       this.index = idx >= 0 ? idx : this.closest(mark.y);
     } else if (mark?.page === page && !this.nextPage) this.free = mark.y;
+    if (!this.loading && this.nextPage && !this.list.length && this.text?.generatedBody && !this.text.lines.length) {
+      // Skip blank leaves and note-only pages during continuous reading.
+      const dir=this.nextPage;
+      this.nextPage=0;
+      if (this.turn(dir)) return;
+    }
     if (!this.loading) this.nextPage = 0;
     this.changed();
   }
@@ -101,7 +111,7 @@ export class Guide {
 
   changed() {
     const u = this.list[this.index], t = this.text;
-    this.ranges = u ? boxes(t,u.from ?? u.a,u.to ?? u.b) : [];
+    this.ranges = u?.rows ? u.rows.flatMap(l=>boxes(t,l.a,l.b)) : u ? boxes(t,u.a,u.b) : [];
     const line = u && boxes(t,u.a,u.b)[0];
     this.value = u ? t.str.slice(u.a,u.b).replace(/\n/g,' ') : '';
     const label = this.loading ? 'Locating…' : u ? modes[this.mode] : 'Manual ruler';
@@ -112,12 +122,22 @@ export class Guide {
     $('guide-live').textContent = this.value;
     if (!this.loading) this.desk.remember(this.page,line ? middle(line) : this.free,u?.a);
     this.schedule();
+    if (!this.loading && this.speech.running) this.speech.read();
     if (!this.desk.ui.panelMode) this.desk.ui.setChrome(false);
     this.desk.invalidate();
     if (line && this.r.zoomed && this.mode !== 'fixed') this.r.lookAt(this.page,(line.x0+line.x1)/2,middle(line));
   }
 
+  updateSpeech() {
+    const b=$('guide-speak'), on=this.speech.running;
+    b.setAttribute('aria-pressed',String(on));
+    b.setAttribute('aria-label',on?'Stop reading':'Read aloud');
+    b.title=on?'Stop reading (V)':'Read aloud (V)';
+    $('guide-live').setAttribute('aria-live',on?'off':'polite');
+  }
+
   play(on) {
+    if (this.speech.running) this.speech.stop();
     this.auto = on;
     const b = $('guide-auto');
     b.setAttribute('aria-label',on ? 'Pause' : 'Auto advance');
@@ -145,18 +165,24 @@ export class Guide {
       this.free += dir*.033;
       return this.changed();
     }
+    this.turn(dir);
+  }
+  turn(dir) {
     const r = this.r, by = r.meta.rtl ? -dir : dir;
     const page = this.page + by;
     if (page < (r.d.from > 1 ? 2 : 1) || page > r.meta.pages) {
       this.play(false);
-      return this.desk.ui.toast(dir > 0 ? 'End of book' : 'Start of book');
+      this.desk.ui.toast(dir > 0 ? 'End of book' : 'Start of book');
+      return false;
     }
     this.nextPage = dir;
     if (this.desk.visible().includes(page)) this.select(page, dir < 0);
     else if (!r.step(by)) {
       this.nextPage = 0;
       this.play(false);
+      return false;
     }
+    return true;
   }
 
   wheel(e) {
@@ -174,8 +200,11 @@ export class Guide {
     if (!hit || !this.desk.visible().includes(hit.page)) return this.desk.ui.pokeChrome();
     if (hit.page !== this.page) this.select(hit.page);
     const l = letterAt(this.text,hit.u,hit.v);
-    const next = l ? this.list.findIndex(u=>u.b>l.i) : -1;
-    if (next >= 0 && next === this.index) return;
+    const next = l ? this.list.findIndex(u=>u.a<=l.i && u.b>l.i) : -1;
+    if (next >= 0 && next === this.index) {
+      if (this.speech.running) this.speech.read();
+      return;
+    }
     if (next >= 0) this.index = next;
     else this.free = clamp(hit.v,.02,.98);
     this.changed();
@@ -225,6 +254,7 @@ export class Guide {
     }
     const g = c.getContext('2d');
     g.setTransform(dpr,0,0,dpr,0,0);
+    const fade=prefs.fade && !flash && !fixed && this.ranges?.length;
     const target = fixed ? [] : this.shapes();
     if (!fixed && !target.length) return this.clear();
     const key = [this.page,this.index,this.free,this.mode,!!flash].join(':');
@@ -242,7 +272,7 @@ export class Guide {
     this.strip.hidden = !fixed;
     this.controls.classList.toggle("at-top", !flash && !fixed && target.some(poly=>poly.some(point=>point[1]>h-68)));
     g.clearRect(0,0,w,h);
-    if (!flash) {
+    if (!flash && !fade) {
       g.fillStyle = tints[prefs.tint] || tints[0];
       g.globalAlpha = prefs.shade/100;
       g.fillRect(0,0,w,h);
@@ -259,5 +289,13 @@ export class Guide {
     });
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
+    if (!fixed && !flash && this.speech.range && this.list[this.index]) {
+      const [a,b]=this.speech.range, start=this.list[this.index].a;
+      g.fillStyle='rgba(255,167,24,.43)';
+      for (const box of boxes(this.text,start+a,start+b)) {
+        const p=this.r.pagePx(this.page,box.x0,box.y0),q=this.r.pagePx(this.page,box.x1,box.y1);
+        if (p && q) g.fillRect(p[0],p[1],q[0]-p[0],q[1]-p[1]);
+      }
+    }
   }
 }

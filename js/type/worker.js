@@ -66,6 +66,8 @@ async function storyOf(key, file, step) {
 /** What the shelf and the panel want to know about it. */
 const about = (s) => ({
   kind: s.kind,
+  inlineGlyphs: true,
+  margins: s.blocks.flatMap((b,i)=>b.margin?[i]:[]),
   title: s.title,
   subtitle: s.subtitle || '',
   author: s.author || '',

@@ -209,10 +209,11 @@ export class Reader {
       this.heavy = true;
       this.prefetchSpread(this.sTarget, 0); // (those there are, already)
     });
-    Promise.all([store.getFile(this.meta.id), known])
-      .then(([blob]) => {
-        if (!blob) throw new Error('The PDF file for this book is missing.');
-        return blob.arrayBuffer();
+    Promise.all([store.getMade(this.meta.id), known])
+      .then(([record]) => {
+        if (!record?.blob) throw new Error('The PDF file for this book is missing.');
+        if (this.visit===visit) this.text.layout = record.map?.lines;
+        return record.blob.arrayBuffer();
       })
       .then((buf) => openPdf(buf))
       .then((doc) => {

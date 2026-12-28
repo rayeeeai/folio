@@ -214,6 +214,8 @@ export function leafUniforms() {
   return {
     mapFront: { value: blankWhite },
     mapBack: { value: blankWhite },
+    cueMap: { value: clearInk },
+    cueSide: { value: 0 },
     inkFront: { value: clearInk },
     inkBack: { value: clearInk },
     paperSeed: { value: new THREE.Vector2() }, // every sheet is cut from a different part of the roll
@@ -275,6 +277,8 @@ varying vec3 vN;
 varying vec3 vP;
 uniform sampler2D mapFront;
 uniform sampler2D mapBack;
+uniform sampler2D cueMap;
+uniform float cueSide;
 uniform sampler2D inkFront;
 uniform sampler2D inkBack;
 uniform sampler2D paperNear;
@@ -392,7 +396,7 @@ vec3 goldAt(vec3 t) {
 //    ends under the ink: round every letter the paper is a little darker (Yule and Nielsen's optical dot gain). An
 //    even grey stays as it is.
 //  - Ink runs along the fibres, lies thicker here and thinner there, and misses the deepest pits.
-vec3 printed(sampler2D map, vec2 uv, vec3 fibres, float pulp, out vec2 press) {
+vec3 printed(sampler2D map, vec2 uv, vec3 fibres, float pulp, vec2 cue, out vec2 press) {
   vec2 px = vec2(textureSize(map, 0));
   vec2 gx = dFdx(uv), gy = dFdy(uv);
   vec2 dx = gx * px, dy = gy * px;
@@ -439,6 +443,9 @@ vec3 printed(sampler2D map, vec2 uv, vec3 fibres, float pulp, out vec2 press) {
   m *= 1.0 - printK.y * (1.0 - small) * (1.0 - round4 / clear);
   float lay = 4.0 * (pulp + fibres.b - 1.0); // how thick the ink is here (about −1 … 1)
   m = pow(m, vec3(1.0 + inkK * (fibres.b - 0.5) + 0.25 * inkBlack.z * lay));
+  // Reuse the existing four ink samples to thicken strokes without changing spacing.
+  if (cue.r>0.0) m=mix(m,min(m,min(min(a,b),min(c,d))),cue.r*.63);
+  if (cue.g>0.0) m=mix(m,vec3(1.0),cue.g*.52);
   float least = inkBlack.x * exp(-inkBlack.z * lay) + inkBlack.y * smoothstep(0.34, 0.2, fibres.b);
   return least + (1.0 - least) * m;
 }
@@ -534,9 +541,11 @@ void main() {
   vec2 along = (fibres.xy - 0.5) * 2.0 * printK.z / pageSize;
   vec2 press;
   vec3 pg;
-  if (front) pg = printed(mapFront, puv + along, fibres, pulp.b, press);
+  vec2 cue=vec2(0.0);
+  if (cueSide == (front ? 1.0 : -1.0)) cue=texture2D(cueMap,puv).rg;
+  if (front) pg = printed(mapFront, puv + along, fibres, pulp.b, cue, press);
   else {
-    pg = printed(mapBack, puv + vec2(-along.x, along.y), fibres, pulp.b, press);
+    pg = printed(mapBack, puv + vec2(-along.x, along.y), fibres, pulp.b, cue, press);
     press.x = -press.x;
   }
   float inked = 1.0 - dot(pg, vec3(0.2126, 0.7152, 0.0722));

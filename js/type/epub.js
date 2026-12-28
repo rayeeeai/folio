@@ -8,6 +8,14 @@ import { unzip, parse, parseCss, Styles, one, all, walk, textOf } from './markup
 import { open, quoted, tongue } from './txt.js';
 import { dropEmptyHeads, emphasised, gatherNotes, listedHeads, noEnd, noSmallPrint, noTitleTwice, oldPages, ownContents, printed, slanted, talkers } from './gather.js';
 
+// A high-resolution image can stand for one missing character. Its CSS
+// height in type units takes precedence over the bitmap's pixel count.
+export function inlineHeight(css) {
+  if (css.display === 'block') return 0;
+  const m = /^(\d*\.?\d+)(?:r?em)$/i.exec(css.height || '');
+  return m && +m[1] >= .5 && +m[1] <= 1.8 ? +m[1] : 0;
+}
+
 const BLOCK = new Set('p div section article aside header footer main blockquote h1 h2 h3 h4 h5 h6 ul ol li dl dt dd table figure figcaption hr pre center nav form address tr td th tbody thead caption body details summary'.split(' '));
 const SKIP = new Set('head script style title meta link nav audio video iframe object input button template noscript rt rp'.split(' '));
 const NOTE = /^[\s[({]*(\d{1,4}|[*†‡§¶]{1,3}|[a-z]|[ivxlc]{1,6})[\s\])}.:]*$/i;
@@ -571,6 +579,10 @@ class Cutter {
     if (/pg-boilerplate|pgheader|pgfooter|\bpg-(?:header|footer)\b/.test(`${cls} ${n.a.id || ''}`) || /\b(?:pagebreak|landmarks|page-list)\b/.test(type)) return;
     if (this.starts.has(n)) this.pending = this.starts.get(n);
     const c = { ...c0 };
+    // Keep printed matter visible, but flag it for guided reading. A real
+    // chapter heading inside a header still goes through head() and asHead().
+    if (/^(header|footer)$/.test(n.tag) ||
+        /(?:^|\s)(?:(?:page|running)[-_]?(?:head(?:er)?|foot(?:er)?)|header|footer|page[-_]?num(?:ber)?|doc-pagebreak)(?:\s|$)/i.test([cls,n.a.role,type].join(' '))) c.margin=true;
     if (n.a.lang || n.a['xml:lang']) c.l = (n.a['xml:lang'] || n.a.lang).split('-')[0].toLowerCase();
     c.s = this.style(n, css, c.s);
     const al = css['text-align'];
@@ -678,8 +690,11 @@ class Cutter {
           const im = k.tag === 'svg' ? one(k, 'image') : k;
           const src = im && (im.a.src || im.a['xlink:href']);
           const key = src && this.story.tiny && !/^(data|https?):/.test(src) ? join(this.d.href, src)[0] : '';
-          if (key && this.story.tiny.has(key)) out.push({ t: '\ufffc', s: 0, im: key, node: im });
-          else if (im) out.push({ img: im });
+          const em = im && inlineHeight(this.d.st.of(im));
+          if (key && (this.story.tiny.has(key) || (em && this.inNote))) {
+            out.push({ t: '\ufffc', s: 0, im: key, node: im, em });
+          }
+          else if (im) out.push({ img: im, em });
           else for (const x of all(k, 'text')) add(' ' + textOf(x).replace(/\s+/g, ' ').trim(), s, l); // (a drawing: the words in it)
           continue;
         }
@@ -692,7 +707,7 @@ class Cutter {
         const css = this.d.st.of(k);
         if (css.display === 'none') continue;
         const cls = k.a.class || '';
-        if (/\b(?:pagenum|page-?num(?:ber)?|pageno|pb|pagebreak|x-ebookmaker-pageno)\b/i.test(cls) || /pagebreak/.test(k.a['epub:type'] || '')) continue;
+        if (/\b(?:pagenum|page-?num(?:ber)?|pageno|pb|pagebreak|x-ebookmaker-pageno)\b/i.test(cls) || k.a.role==='doc-pagebreak' || /pagebreak/.test(k.a['epub:type'] || '')) continue;
         // (the way back from a note, by itself)
         if (this.inNote && k.tag === 'a' && k.a.href && /^[\s\d[\]().*†‡↩↑⏎^\ufe0e-]*$/u.test(textOf(k))) continue;
         const lang = (k.a['xml:lang'] || k.a.lang || '').split('-')[0].toLowerCase();
@@ -735,7 +750,13 @@ class Cutter {
           before = true;
         }
         part = [];
-        if (r) this.image(r.img);
+        if (r) {
+          const b = this.image(r.img);
+          if (b && r.em && runs.some(x=>x.t?.trim())) {
+            b.em = r.em;
+            b.continues = before;
+          }
+        }
       }
       return;
     }
@@ -790,6 +811,7 @@ class Cutter {
       return;
     }
     const b = { k: 'p', runs };
+    if (c.margin) b.margin=true;
     if (c.cls) b.cls = c.cls;
     if (c.in) b.in = c.in;
     if (c.align) b.align = c.align;
@@ -825,6 +847,7 @@ class Cutter {
     const b = { k: 'img', key, alt: /^(?:alt|image|img|picture|figure|cover|unknown|\S+\.\w{3,4})?$/i.test((n.a.alt || '').trim()) ? '' : n.a.alt.trim() };
     if (cap && cap.some((r) => r.t && r.t.trim())) b.cap = cap.filter((r) => !r.img && !r.br);
     this.push(b);
+    return b;
   }
 
   table(n, c) {

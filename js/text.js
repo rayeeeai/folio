@@ -4,7 +4,7 @@
 // stands, so that words can be marked, picked up and highlighted (words.js). And from the numbers printed at the heads
 // and feet of the pages, which page is called what.
 
-import { needsPictureBounds, pictureBounds } from './study/flow.js';
+import { markLayout, needsPictureBounds, pictureBounds } from './study/flow.js';
 import { Util, OPS } from '../vendor/pdfjs/pdf.min.mjs';
 import * as notes from './textstore.js';
 
@@ -181,6 +181,9 @@ export async function readPage(doc, n, place = 0) {
     L.y1 = Math.max(L.y1, oy + (base + down * h) * sy);
     L.base = oy + L.by * sy;
     L.h = L.hy * sy;
+    if (place && h<.7*L.hy && base<L.by-.2*L.hy && /^\d{1,3}$/.test(it.str)) {
+      (L.raised ||= []).push([str.length,str.length+it.str.length]);
+    }
     if (place && !turned && it.str.length > 1) {
       const r = reach(it.str, st.fontFamily || '');
       for (let i = 0; i < it.str.length; i++) {
@@ -209,7 +212,7 @@ export async function readPage(doc, n, place = 0) {
     for (const o of lines) if (o !== l && Math.min(o.x1, l.x1) > Math.max(o.x0, l.x0)) d = Math.min(d, Math.abs(o.base - l.base) || Infinity);
     l.pitch = Number.isFinite(d) ? Math.max(d, 0.7 * l.h) : 1.3 * l.h;
   }
-  return { str, xs, xe, lines, place };
+  return { str, xs, xe, lines, place, sy, oy, sx, ox };
 }
 
 /**
@@ -453,6 +456,7 @@ export class BookText {
         n,
         readPage(this.doc, n, this.place)
           .then((p) => {
+            markLayout(p,this.meta,n,this.layout?.[n-1]);
             this.near.set(n, p);
             if (this.near.size > 24) this.near.delete(this.near.keys().next().value);
             return p;

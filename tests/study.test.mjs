@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { units, progress, delay, relocate } from '../js/study/units.js';
-import { signals, webUrl, visibleUrls, linkRect } from '../js/study/signals.js';
+import { signals, emphasis, bodyText, webUrl, visibleUrls, linkRect } from '../js/study/signals.js';
 
-import { readingText, needsPictureBounds, pictureBounds } from '../js/study/flow.js';
+import { chooseVoice, Narrator } from '../js/study/speech.js';
+import { inlineHeight } from '../js/type/epub.js';
+import { Book } from '../js/type/compose.js';
+import { markLayout, readingText, needsPictureBounds, pictureBounds } from '../js/study/flow.js';
 import { flagPlace, relay } from '../js/leaves.js';
 
 function page(...rows) {
@@ -133,4 +136,110 @@ test('bookmark names and offsets follow the page when a cover moves outside',()=
   relay(m,2);
   assert.deepEqual(flagPlace(m,1),{front:true,u:.31,page:4,k:1});
   assert.equal(m.flagNames[1],'Chapter');
+});
+
+test('guide uses printable order and source offsets even with detached folios and notes',()=>{
+  const t=page('页眉','乙行。','45','甲行1。','注释','39');
+  Object.assign(t,{sy:1/610,oy:0,sx:1/420,ox:0});
+  const y=[43.85,128,570,108,520,43.85];
+  t.lines.forEach((l,i)=>l.base=y[i]/610);
+  const a=t.lines[3].a+2;
+  t.lines[3].raised=[[a,a+1]];
+  markLayout(t,{text:{style:'study',front:0}},45,[1,0,40,380,108,2,0,40,380,128,-1000,0,40,380,520]);
+  const clean=readingText(t,false);
+  for (const mode of ['1','paragraph','sentence']) {
+    assert.deepEqual(units(clean,mode).map(u=>clean.str.slice(u.a,u.b)),['甲行 。','乙行。']);
+  }
+  assert.deepEqual(units(clean,'3')[0].rows,[t.lines[3],t.lines[1]]);
+  assert.equal(bodyText(t).length,t.str.length);
+  assert.equal(bodyText(t).replace(/\s/g,''),'乙行。甲行。');
+  assert.equal(readingText(t,false,false).lines.length,6);
+  assert.equal(readingText(t,false,false).str[a],'1');
+});
+
+test('keep chapter headings and prose, skip split page furniture in an ordinary PDF',()=>{
+  const t=page('Running title','38','Chapter One','An introduction','Paragraph one.','Page 38 of 90');
+  t.lines.forEach((l,i)=>{
+    l.base=[.06,.06,.12,.16,.24,.94][i];
+    l.h=[.014,.014,.033,.033,.021,.014][i];
+  });
+  markLayout(t,{pageH:700},38);
+  assert.deepEqual(readingText(t,false).lines,t.lines.slice(2,5));
+});
+
+test('inline glyphs follow the font and preserve the original block anchor',()=>{
+  assert.equal(inlineHeight({height:'1em'}),1);
+  assert.equal(inlineHeight({height:'.8rem'}),.8);
+  assert.equal(inlineHeight({height:'5em'}),0);
+  assert.equal(inlineHeight({height:'1em',display:'block'}),0);
+  const p=t=>({k:'p',runs:[{t}]});
+  const blocks=[p('前'),{k:'img',key:'g',continues:true,em:1},{...p('后'),on:1},p('下段')];
+  const joined=Book.prototype.arrange.call({fixed:new Map()},{blocks,images:new Map([['g',{}]]),notes:new Map()},{front:'title'});
+  assert.equal(joined.length,2);
+  assert.deepEqual(joined[0].runs.map(r=>r.im || r.t),['前','g','后']);
+  assert.deepEqual(joined[0].parts,[{offset:2,src:2}]);
+  assert.equal(joined[1].src,3);
+  assert.equal(blocks[0].runs.length,1);
+});
+
+test('word starts keep short Chinese words intact and retain explicit cues',()=>{
+  const s='阅读 Attention 我 2024 Folio';
+  const marks=emphasis(s,{style:'starts',figures:true},'Folio');
+  const words=kind=>marks.filter(m=>m.kind===kind).map(m=>s.slice(m.a,m.b));
+  assert.deepEqual(words('strong'),['阅读','Atten']);
+  assert.deepEqual(words('figure'),['2024']);
+  assert.deepEqual(words('custom'),['Folio']);
+  const levels=emphasis('Attention and the details',{style:'contrast',keywords:true});
+  assert.ok(levels.some(m=>m.kind==='muted'));
+  assert.ok(levels.some(m=>m.kind==='strong'));
+});
+
+test('narration uses local voices and ignores stale boundaries and completion after a jump',async()=>{
+  const zh={voiceURI:'zh',lang:'zh-CN',localService:true};
+  const en={voiceURI:'en',lang:'en-GB',localService:true};
+  const remote={voiceURI:'web',lang:'zh-CN',localService:false,default:true};
+  const voices=[remote,zh,en];
+  assert.equal(chooseVoice(voices,'','中文'),zh);
+  assert.equal(chooseVoice(voices,'','Hello world','zh'),en);
+  assert.equal(chooseVoice([remote],'web','中文'),undefined);
+  let steps=0,cancels=0;
+  const spoken=[];
+  const guide={mode:'1',enabled:true,prefs:{speechRate:120},value:'Hello world',r:{meta:{}},
+    play(){},desk:{invalidate(){},moving:()=>false,ui:{}},updateSpeech(){},step(){steps++}};
+  const engine={getVoices:()=>voices,cancel(){cancels++},speak(u){spoken.push(u)}};
+  const speech=new Narrator(guide,engine,class {constructor(text){this.text=text}});
+  speech.toggle();
+  const first=spoken[0];
+  assert.equal(first.voice,en);
+  assert.equal(first.rate,1.2);
+  first.onboundary({charIndex:6,charLength:0});
+  assert.deepEqual(speech.range,[6,11]);
+  guide.value='中文';
+  speech.read();
+  assert.equal(cancels,1);
+  assert.equal(spoken[1].voice,zh);
+  first.onboundary({charIndex:0,charLength:5});
+  first.onend();
+  assert.equal(speech.range,null);
+  assert.equal(speech.timer,undefined);
+  spoken[1].onend();
+  await new Promise(resolve=>setTimeout(resolve,90));
+  assert.equal(steps,1);
+  speech.read();
+  speech.stop();
+  spoken[2].onend();
+  assert.equal(cancels,2);
+  assert.equal(speech.running,false);
+});
+
+test('EPUB margin tags are skipped even if the text was typeset mid-page',()=>{
+  const t=page('Foreword','Running head','First paragraph.','Running footer');
+  Object.assign(t,{sy:1/600,oy:0,sx:1/400,ox:0});
+  const spots=t.lines.flatMap((l,i)=>{
+    l.base=(180+20*i)/600;
+    return [i,0,40,360,180+20*i];
+  });
+  markLayout(t,{text:{style:'study',front:0,margins:[1,3]}},2,spots);
+  assert.deepEqual(readingText(t).lines,[t.lines[0],t.lines[2]]);
+  assert.equal(readingText(t,true,false).lines.length,4);
 });

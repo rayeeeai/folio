@@ -125,7 +125,25 @@ export class Book {
       }
     });
     close(all.length - 1);
-    return out;
+    // Keep the original block numbers for existing bookmarks and annotations.
+    // Only the typesetter joins text interrupted by a glyph-size picture.
+    const joined = [];
+    for (const b of out) {
+      const last = joined.at(-1);
+      if (b.k === 'img' && b.em && story.images.has(b.key)) {
+        const run = { t:'\ufffc', s:0, im:b.key, em:b.em };
+        if (b.continues && last?.k === 'p') {
+          last.runs = [...last.runs,run];
+          last.joinGlyph = true;
+        } else joined.push({ k:'p', runs:[run], src:b.src, joinGlyph:true, prefix:true });
+      } else if (last?.joinGlyph && b.k === 'p' && (b.on || last.prefix)) {
+        const offset = last.runs.reduce((n,r)=>n+(r.t?.length || 0),0);
+        (last.parts ||= []).push({offset,src:b.src});
+        last.runs = [...last.runs,...b.runs];
+        last.joinGlyph = last.prefix = false;
+      } else joined.push(b);
+    }
+    return joined;
   }
 
   /** Letters that make no words in capitals: a SHOUTED heading in ordinary ones. */
@@ -197,7 +215,7 @@ export class Book {
         const im = this.story.images.get(run.im);
         if (im) {
           if (spaceNext) space(false);
-          const tall = Math.min(1.7, Math.max(0.7, im.h * 0.045), (0.9 * this.M * im.h) / (im.w * this.S));
+          const tall = Math.min(run.em || Math.min(1.7, Math.max(0.7, im.h * 0.045)), (0.9 * this.M * im.h) / (im.w * this.S));
           out.push({ w: (tall * im.w) / im.h, im, tall, at, hl: 0, hr: 0 });
           spaceNext = false;
           word = 'x';
@@ -1442,15 +1460,19 @@ export class Book {
     for (const o of pdf.outline) d = o.depth = Math.min(o.depth, d + 1);
     // (all places are told by the story's own count of its blocks)
     const src = (i) => (i < 0 ? i : blocks[i] ? blocks[i].src : story.blocks[story.blocks.length - 1].src + 1);
+    const original = ([i,at,...rest]) => {
+      const part = blocks[i]?.parts?.findLast(p=>p.offset<=at);
+      return part ? [part.src,at-part.offset,...rest] : [src(i),at,...rest];
+    };
     for (const q of places) {
       if (blocks[q[0]] && blocks[q[0]].extra) q[1] = blocks[q[0]].top ? 0 : 1e9;
-      q[0] = src(q[0]);
+      [q[0],q[1]] = original(q);
     }
     const noted = ([i, at, ...w]) => {
       const [id, q, lead] = blocks[i].noteOf;
       return [this.noteNumber(id, q), Math.max(0, at - lead), ...w];
     };
-    spots.forEach((q, n) => (spots[n] = q.filter((w) => !blocks[w[0]] || !blocks[w[0]].extra || (blocks[w[0]].noteOf && this.noteNumber(...blocks[w[0]].noteOf))).map((w) => (blocks[w[0]] && blocks[w[0]].noteOf ? noted(w) : [src(w[0]), ...w.slice(1)]))));
+    spots.forEach((q, n) => (spots[n] = q.filter((w) => !blocks[w[0]] || !blocks[w[0]].extra || (blocks[w[0]].noteOf && this.noteNumber(...blocks[w[0]].noteOf))).map((w) => (blocks[w[0]] && blocks[w[0]].noteOf ? noted(w) : original(w)))));
     for (const c of contents) c.i = src(c.i);
     return { pdf, places, spots, contents, front, pages: pdf.pages.length };
   }

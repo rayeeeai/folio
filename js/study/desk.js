@@ -3,13 +3,14 @@ import { ICON } from '../icons.js';
 import { putBook } from '../store.js';
 import { LIGHTS } from '../lighting.js';
 import { PageLayer } from './layer.js';
+import { readingText } from './flow.js';
 import { Guide, modes } from './guide.js';
 import { Stickies } from './notes.js';
 import { Companion } from './compare.js';
 import { progress, dayKey } from './units.js';
 
 const switches = { still:'Reduce motion', steady:'Steady light', matte:'Matte paper', opaque:'Hide reverse print' };
-const defaults = { info:false, skipLabels:true, keywords:true, figures:true, dense:false, still:matchMedia('(prefers-reduced-motion: reduce)').matches, steady:false, matte:false, opaque:false, shade:70, tint:0, rate:240, mode:'1', rooms:true };
+const defaults = { info:false, style:'marker', fade:false, voice:'', speechRate:100, skipMargins:true, skipLabels:true, keywords:true, figures:true, dense:false, still:matchMedia('(prefers-reduced-motion: reduce)').matches, steady:false, matte:false, opaque:false, shade:70, tint:0, rate:240, mode:'1', rooms:true };
 const load = (key) => {
   try { return JSON.parse(localStorage.getItem('folio.'+key)) || {} } catch { return {} }
 };
@@ -32,6 +33,7 @@ export class Desk {
     this.guide = new Guide(this);
     this.compare = new Companion(this);
     this.layer = new PageLayer(this);
+    globalThis.speechSynthesis?.addEventListener('voiceschanged',()=>this.listVoices());
     this.savePrefs();
     $('study-btn').onclick = ()=>this.panel();
     $('new-note').onclick = ()=>this.notes.create();
@@ -45,6 +47,11 @@ export class Desk {
         this.layer.strip();
         this.invalidate();
         this.saveSoon();
+        return;
+      }
+      if (e.target.id==='voice-choice') {
+        this.prefs.voice=e.target.value;
+        this.savePrefs();
         return;
       }
       if (!e.target.matches('input[type=range]')) return;
@@ -61,7 +68,7 @@ export class Desk {
       this.savePrefs();
       this.guide.schedule();
       this.invalidate();
-      $(k+'-label').textContent = e.target.value + (k==='shade'?'%':' / min');
+      $(k+'-label').textContent = e.target.value + (k==='rate'?' / min':'%');
     });
     const activity = ()=>{ this.activeUntil = Date.now()+120000 };
     for (const type of ['pointerdown','keydown','wheel']) document.addEventListener(type,activity,{passive:true});
@@ -133,6 +140,7 @@ export class Desk {
   }
 
   start(at) {
+    this.layer.reset();
     this.activeUntil = Date.now()+120000;
     this.started = Date.now();
     $('read-progress').textContent = '…';
@@ -199,7 +207,7 @@ export class Desk {
 
   tick() {
     if (!this.open || this.moving() || document.hidden || this.ui.panelMode ||
-        (!this.guide.auto && Date.now()>this.activeUntil)) return;
+        (!this.guide.auto && !this.guide.speech.running && Date.now()>this.activeUntil)) return;
     this.elapsed++;
     const key = dayKey();
     this.stats[key] = (this.stats[key] || 0) + 1;
@@ -287,7 +295,7 @@ export class Desk {
         if (this.resume?.page === page && !g.mode) {
           const spot = this.resume;
           if (!r.text.doc) return;
-          const t = r.text.words(page);
+          const t = readingText(r.text.words(page),this.prefs.skipLabels,this.prefs.skipMargins);
           if (!t && r.text.asked.has(page)) {
             if (this.waiting !== r.text) {
               this.waiting = r.text;
@@ -332,6 +340,9 @@ export class Desk {
 
   panel() {
     if (this.ui.panelMode === 'study') return this.ui.closePanel();
+    const speech=this.guide.speech;
+    const wasSpeaking=speech.running;
+    if (wasSpeaking) speech.stop();
     const prefs = this.prefs;
     const range = (k,name,min,max,step) => `<div class="line"><span>${name}</span><span class="quiet" id="${k}-label">${prefs[k]}${k==='rate'?' / min':'%'}</span></div>
       ${slider({k,min,max,step,value:prefs[k],name})}`;
@@ -340,6 +351,12 @@ export class Desk {
     const body = this.ui.openPanel('study','Reading tools',`<div class="study-tools">
       <section class="info-settings">
         ${toggle('info','Info Highlight',prefs.info)}
+        <div class="ink-choices" role="group" aria-label="Highlight style">
+          <button data-style-ink="marker"><i><mark>Read</mark></i>Marker</button>
+          <button data-style-ink="contrast"><i><span>Re</span>ad</i>Contrast</button>
+          <button data-style-ink="starts"><i><b>Re</b>ad</i>Word starts</button>
+        </div>
+        <p class="quiet" id="ink-help"></p>
         <details><summary class="quiet">Words, numbers and custom terms</summary>
         ${toggle('keywords','Key terms',prefs.keywords)}
         ${toggle('figures','Numbers and dates',prefs.figures)}
@@ -353,11 +370,20 @@ export class Desk {
       </div><div class="line">
         <button class="btn" data-action="off" ${!this.guide.mode?'disabled':''}>Off</button>
         <div class="shade-options">${['Charcoal','Parchment','Pine'].map((name,i)=>`<button aria-label="${name}" title="${name}" data-tint="${i}" aria-pressed="${prefs.tint===i}"></button>`).join('')}</div></div>
+        ${toggle('fade','Fade surrounding text',prefs.fade)}
+        ${toggle('skipMargins','Skip headers, footers and notes',prefs.skipMargins)}
         ${toggle('skipLabels','Skip diagram labels',prefs.skipLabels)}
         ${range('shade','Mask opacity',10,100,5)}
         ${range('rate','Auto advance · words or characters',80,600,10)}
         <p class="quiet">Tap a line or drag to follow it. Use ↑ ↓ to step, Space to pause or play.</p>
       </section>
+      ${this.open ? `<section class="speech-settings">
+        <button class="btn" data-action="speak">${wasSpeaking?'Read again':'Read aloud'} <small>V</small></button>
+        <details><summary class="quiet">Voice and speed</summary>
+          <select id="voice-choice" aria-label="Local voice"></select>
+          ${range('speechRate','Speech speed',60,180,10)}
+          <p class="quiet">Uses local voices only. Tap a line to replay it. Opening settings stops speech.</p>
+        </details></section>` : ''}
       ${flag ? `<section><h3>Bookmark position</h3>
         <div class="flag-sides">${['Left page','Right page'].map((name,i)=>`<button data-side="${i}" aria-pressed="${flag.front===!!i}" ${(i?spread.right:spread.left) && (i || this.r.s>0)?'':'disabled'}>${name}</button>`).join('')}</div>
         <div class="line"><span>Distance from spine</span><span id="bookmark-value">${Math.round(flag.u*100)}%</span></div>
@@ -369,7 +395,24 @@ export class Desk {
         ${toggle('rooms','Remember lighting per book',prefs.rooms)}</section>
       <section id="desk-stats"></section></div>`);
     this.statsPanel();
-    body.querySelector('details').open = false;
+    this.inkStyle();
+    this.listVoices();
+  }
+  listVoices() {
+    const select=$('voice-choice');
+    if (!select) return;
+    const voices=this.guide.speech.voices();
+    select.replaceChildren(new Option(voices.length?'Automatic · on device':'No local voices available',''),
+      ...voices.map(v=>new Option(v.name+' · '+v.lang,v.voiceURI)));
+    if (voices.some(v=>v.voiceURI===this.prefs.voice)) select.value=this.prefs.voice;
+  }
+  inkStyle() {
+    for (const b of $('panel-body').querySelectorAll('[data-style-ink]')) b.setAttribute('aria-pressed',String(b.dataset.styleInk===this.prefs.style));
+    $('ink-help').textContent={
+      marker:'Color key terms, numbers and your own words.',
+      contrast:'Keep key phrases dark and soften surrounding words.',
+      starts:'Emphasize word beginnings. Short Chinese words stay together.'
+    }[this.prefs.style];
   }
   action(e) {
     if (this.ui.panelMode !== 'study') return;
@@ -377,6 +420,21 @@ export class Desk {
     if (!b) return;
     const {option,action,mode,tint} = b.dataset;
     const p = this.prefs;
+    if (b.dataset.styleInk) {
+      p.style=b.dataset.styleInk;
+      p.info=true;
+      b.closest('section').querySelector('[data-option="info"]').setAttribute('aria-checked','true');
+      this.inkStyle();
+      this.savePrefs();
+      this.layer.strip();
+      this.invalidate();
+      return;
+    }
+    if (action==='speak') {
+      this.ui.closePanel();
+      this.guide.speech.toggle();
+      return;
+    }
     if (b.dataset.side != null) {
       this.r.placeBookmark(!!Number(b.dataset.side),+$('bookmark-offset').value/100);
       for (const el of b.parentElement.children) el.setAttribute('aria-pressed',String(b===el));
@@ -390,7 +448,7 @@ export class Desk {
         const k = el.dataset.option;
         el.setAttribute('aria-checked', String(k==='calm' ? Object.keys(switches).every(key=>p[key]) : p[k]));
       }
-      if (option==='skipLabels' && this.guide.mode) this.guide.select(this.here());
+      if ((option==='skipLabels' || option==='skipMargins') && this.guide.mode) this.guide.select(this.here());
       if (option==='rooms') {
         if (!value) this.shelfRoom = null;
         else this.roomChanged();
@@ -432,6 +490,7 @@ export class Desk {
       this.invalidate();
       this.ui.toast(this.prefs.info ? 'Info Highlight on' : 'Info Highlight off',1300);
     }
+    else if (e.key === 'v') this.guide.speech.toggle();
     else if (e.key === 'f') this.guide.set(this.guide.mode ? null : this.prefs.mode);
     else if (e.key === 'n') this.notes.create();
     else if (e.key === 'd') this.compare.choose();
@@ -439,6 +498,7 @@ export class Desk {
     else if (e.key === 'Escape' && this.compare.meta) this.compare.close();
     else if (!this.guide.enabled) return false;
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') this.guide.step(e.key==='ArrowUp'?-1:1);
+    else if (e.key === ' ' && this.guide.speech.running) this.guide.speech.stop();
     else if (e.key === ' ') this.guide.play(!this.guide.auto);
     else return false;
     return true;

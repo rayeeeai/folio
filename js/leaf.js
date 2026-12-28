@@ -33,6 +33,8 @@ export class Leaf extends LeafMesh {
 
   /** Its place on the paper roll, so no two sheets look alike. */
   become(k) {
+    this.u.cueSide.value = 0;
+    this.u.cueMap.value = clearInk;
     this.k = k;
     this.key = '';
     this.u.paperSeed.value.set((k * 0.6180339) % 1, (k * 0.4142136 + 0.37) % 1);

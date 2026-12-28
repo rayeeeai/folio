@@ -13,7 +13,7 @@ export function units(t, mode) {
     const width = Math.max(...lines.map(l => l.x1-l.x0));
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i], next = lines[i+1];
-      const end = !next || !!t.str.slice(l.b,next.a).trim() || (l.down
+      const end = !next || next.a<l.b || (l.block!=null && next.block!=null && l.block!==next.block) || !!t.str.slice(l.b,next.a).trim() || (l.down
         ? next.x0 > l.x1 || next.y0 > l.y0 + l.h
         : next.base < l.base || next.base - l.base > 1.4 * l.pitch ||
           next.x0 - l.x0 > l.h * .8 || Math.abs(next.h - l.h) > .24*l.h ||
@@ -38,7 +38,7 @@ export function units(t, mode) {
     // One step advances one line, keeping adjacent lines for context.
     lines.forEach((l, i) => {
       const first = Math.max(0, Math.min(lines.length-size, i-Math.floor(size/2)));
-      spans.push({ a:l.a, b:l.b, from:lines[first].a, to:lines[Math.min(lines.length-1,first+size-1)].b });
+      spans.push({ a:l.a, b:l.b, rows:lines.slice(first,first+size), from:lines[first].a, to:lines[Math.min(lines.length-1,first+size-1)].b });
     });
   }
   return spans;

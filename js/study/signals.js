@@ -65,3 +65,49 @@ export function linkRect(rect,vp,place) {
   return {x0:(Math.min(a,c)+ox)/width,x1:(Math.max(a,c)+ox)/width,
     y0:(Math.min(b,d)+oy)/height,y1:(Math.max(b,d)+oy)/height};
 }
+
+// Emphasis is expressed in source offsets. Never split a surrogate pair or
+// emphasize alternating isolated Han characters. Keep short Chinese words whole.
+export function emphasis(str,prefs,terms='') {
+  const hits=signals(str,prefs,terms);
+  if (!['contrast','starts'].includes(prefs.style)) return hits;
+  const out=hits.filter(h=>h.kind!=='keyword');
+  const focus=new Set(hits.filter(h=>h.kind==='keyword').map(h=>h.a));
+  const words=typeof Intl.Segmenter==='function'
+    ? (tokenizer ||= new Intl.Segmenter('zh',{granularity:'word'})).segment(str)
+    : Array.from(str.matchAll(/\p{Script=Han}+|[\p{L}\p{M}]+/gu),m=>({segment:m[0],index:m.index,isWordLike:true}));
+  let cursor=0;
+  const protectedHits=out.slice();
+  for (const {segment,index:a,isWordLike} of words) {
+    if (!isWordLike || !/\p{L}/u.test(segment)) continue;
+    const b=a+segment.length;
+    while (protectedHits[cursor]?.b<=a) cursor++;
+    if (protectedHits[cursor]?.a<b) continue;
+    const han=/\p{Script=Han}/u.test(segment);
+    const chars=Array.from(segment);
+    const weak=stop.has(segment.toLowerCase()) || chars.length<2;
+    if (prefs.style==='starts') {
+      if (chars.length<2 || (han && weak)) continue;
+      const count=han ? Math.max(2,Math.ceil(chars.length*.5)) : Math.ceil(chars.length*.48);
+      const mid=a+chars.slice(0,count).join('').length;
+      out.push({a,b:mid,kind:'strong'});
+      if (mid<b) out.push({a:mid,b,kind:'soft'});
+    } else {
+      const kind=focus.has(a) ? 'strong' : weak || (!han && chars.length<4) ? 'muted' : 'soft';
+      out.push({a,b,kind});
+    }
+  }
+  return out.sort((a,b)=>a.a-b.a);
+}
+
+// Exclude furniture before scoring keywords. Whitespace preserves UTF-16 offsets.
+export function bodyText(t) {
+  const source=t.withoutRefs || t.str;
+  if (!t.lines.some(l=>l.role)) return source;
+  let s='',at=0;
+  for (const l of t.lines) if (l.role) {
+    s+=source.slice(at,l.a)+' '.repeat(l.b-l.a);
+    at=l.b;
+  }
+  return s+source.slice(at);
+}

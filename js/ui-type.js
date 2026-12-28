@@ -62,6 +62,7 @@ export class TypeUI {
        </div>
        ${suits.length ? `<div data-pane="then"><button type="button" class="more back" data-tab="now">${ICON.left}<span>Curiosities</span></button><section><div class="styles" role="radiogroup" aria-label="Curiosities">${suits.map(pic).join('')}</div></section></div>` : ''}
        <section class="line" id="ty-easy" hidden><span>Easier to read</span><button type="button" class="switch" role="switch" aria-label="Easier to read"></button></section>
+       ${text.kind==='epub' && !text.inlineGlyphs ? '<section><button type="button" class="btn" id="ty-refresh">Refresh EPUB layout</button><p class="quiet">Fit inline pictures to the text. Page numbers may change.</p></section>' : ''}
        <section id="ty-steps">${[
          ['size', 'Size', 'small', 'large'],
          ['lead', 'Space between lines', 'tight', 'airy'],
@@ -90,6 +91,7 @@ export class TypeUI {
       f.addEventListener('input', () => fill(f));
       f.addEventListener('change', () => this.setType({ [f.dataset.k]: +f.value }));
     });
+    $('ty-refresh')?.addEventListener('click',()=>this.resetType(true));
     $('ty-own').addEventListener('click', () => this.setType(Object.fromEntries(Object.keys(t.choice).filter((k) => k !== 'style').map((k) => [k, undefined]))));
     $('ty-new').addEventListener('click', () => {
       keepChoice(same(newChoice(), t.choice) ? null : tidy(t.choice));
@@ -138,7 +140,7 @@ export class TypeUI {
   }
 
   /** Set the book as it is asked for now; asked for something else meanwhile, begin again. */
-  async resetType() {
+  async resetType(force = false) {
     const t = this.type;
     if (t.busy) {
       t.again = true;
@@ -146,7 +148,7 @@ export class TypeUI {
     }
     const { app } = this;
     const meta = app.metas.find((m) => m.id === t.id);
-    if (!meta || same({ ...meta.text.choice, style: meta.text.style }, t.choice)) return this.typePictures();
+    if (!meta || (!force && same({ ...meta.text.choice, style: meta.text.style }, t.choice))) return this.typePictures();
     t.busy = true;
     if (!t.sure) {
       const r = app.reader;
@@ -169,6 +171,7 @@ export class TypeUI {
     show(0);
     try {
       await app.resetText(t.id, t.choice, show);
+      if (this.type===t) $('ty-refresh')?.parentElement.remove();
     } catch (err) {
       if (!t.again) {
         console.error(err);
