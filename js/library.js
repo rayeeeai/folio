@@ -95,7 +95,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         section: (shelf && sectionFor && sectionFor(file)) || null,
         ...(order != null ? { order: order + i } : {}),
       };
-      if (analysis.text) meta.cut = 1; // (should you want it on the outside, it is still there to read)
+      if (analysis.text || !analysis.designed) meta.cut = 1; // (should you want it on the outside, it is still there to read)
       else if (look.coverMode === 'image') meta.cut = await coverCut(doc).catch(() => undefined);
       if (fromFor(meta) > 1) meta.from = fromFor(meta);
       await store.addBook(meta, new Blob([buf], { type: 'application/pdf' }), coverBlob);

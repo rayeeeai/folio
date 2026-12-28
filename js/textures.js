@@ -83,8 +83,9 @@ export function clothify(hex) {
 export function chooseLook(id, title, analysis) {
   const r = rng(hash01(id + title));
   let cloth;
-  if (analysis && analysis.designed && (analysis.edge || analysis.dominant)) {
-    cloth = clothify(analysis.edge || analysis.dominant);
+  const fileCover = analysis?.fileCover ?? analysis?.designed;
+  if (fileCover && (analysis.dominant || analysis.edge)) {
+    cloth = analysis.dominant || analysis.edge;
   } else {
     cloth = CLOTHS[Math.floor(hash01(title || id, 7) * CLOTHS.length)];
   }
@@ -101,7 +102,7 @@ export function chooseLook(id, title, analysis) {
     spineStyle: 'serif', // every book in the same type (see makeSpineCanvas); Details offers mono and sans
     type: 2,
     motif: motifs[Math.floor(r() * motifs.length)],
-    coverMode: analysis && analysis.designed ? 'image' : 'cloth',
+    coverMode: fileCover ? 'image' : 'cloth',
     material: defaultBinding(),
   };
 }

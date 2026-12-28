@@ -4,7 +4,7 @@ import { ICON, nameIt } from './icons.js';
 import { clamp } from './anim.js';
 import { drawStroke, inkSettings } from './ink.js';
 import * as store from './store.js';
-import { firstInside, pageOf } from './leaves.js';
+import { firstInside, pageOf, flagPlace } from './leaves.js';
 import { notesOn } from './textmarks.js';
 import { $, esc, field, typing } from './ui-common.js';
 import { wordsUnder } from './words.js';
@@ -230,7 +230,7 @@ export class BookUI {
     const { from, pages } = r.d;
     const now = new Set(r.solo ? [r.pageHere()] : Object.values(r.spreadPages()));
     const parts = [];
-    const flags = new Set((r.meta.bookmarks || []).map((s) => pageOf(from, pages, s)));
+    const flags = new Set((r.meta.bookmarks || []).map((s) => flagPlace(r.meta,s).page));
     for (let n = firstInside(from); n <= pages; n++) parts.push(`<button type="button" data-page="${n}"${now.has(n) ? ' class="here"' : ''} aria-label="Page ${esc(r.pageName(n))}"><i${flags.has(n) ? ' class="flagged"' : ''}></i>${esc(r.pageName(n))}</button>`);
     if (r.meta.rtl) parts.reverse();
     box.innerHTML = parts.join('');
@@ -273,7 +273,7 @@ export class BookUI {
       return t;
     };
     const rows = [];
-    for (const s of meta.bookmarks || []) rows.push({ page: pageOf(r.d.from, meta.pages, s), flag: s });
+    for (const s of meta.bookmarks || []) rows.push({ page: flagPlace(meta,s).page, flag: s });
     for (const page of ink.pagesWithMarks()) for (const g of notesOn(ink.marks.get(page), ink.aspect)) rows.push({ page, ...g });
     for (const sticky of meta.stickies || []) rows.push({page:sticky.page,y:sticky.y,sticky});
     rows.sort((a, b) => (meta.rtl ? b.page - a.page : a.page - b.page) || (a.flag != null ? -1 : a.y ?? 0) - (b.flag != null ? -1 : b.y ?? 0));

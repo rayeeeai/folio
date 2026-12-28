@@ -136,7 +136,7 @@ async function join(mine, was, marks, theirs) {
     try {
       const gone = await carry({ meta: was, marks, blob: theirs.pdf, map: JSON.parse(await theirs.map.text()) }, { doc, map: own.map, rtl: !!mine.rtl, pages: mine.pages });
       marks = gone.marks || new Map();
-      was = { ...was, spread: gone.spread ?? mine.spread, bookmarks: gone.bookmarks, flagNames: gone.flagNames };
+      was = { ...was, spread: gone.spread ?? mine.spread, bookmarks: gone.bookmarks, flagNames: gone.flagNames, flagPlaces: gone.flagPlaces };
     } finally {
       doc.destroy();
     }
@@ -147,6 +147,7 @@ async function join(mine, was, marks, theirs) {
   mine.readSeconds = Math.max(was.readSeconds || 0,mine.readSeconds || 0);
   const flags = new Set([...(mine.bookmarks || []), ...(was.bookmarks || [])]);
   mine.bookmarks = [...flags].sort((a, b) => a - b);
+  mine.flagPlaces = {...was.flagPlaces,...mine.flagPlaces};
   const names = { ...(was.flagNames || {}), ...(mine.flagNames || {}) };
   if (Object.keys(names).length) mine.flagNames = names;
   if (!mine.own && was.own) mine.own = was.own;

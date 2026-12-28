@@ -13,7 +13,7 @@ export function units(t, mode) {
     const width = Math.max(...lines.map(l => l.x1-l.x0));
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i], next = lines[i+1];
-      const end = !next || (l.down
+      const end = !next || !!t.str.slice(l.b,next.a).trim() || (l.down
         ? next.x0 > l.x1 || next.y0 > l.y0 + l.h
         : next.base < l.base || next.base - l.base > 1.4 * l.pitch ||
           next.x0 - l.x0 > l.h * .8 || Math.abs(next.h - l.h) > .24*l.h ||

@@ -146,6 +146,12 @@ export class Gestures {
       else this.dropPicked();
     }
 
+    const flag = !quiet && !hand && this.pickFlag(p.x,p.y);
+    if (flag && flag.spread===this.s && !this.flights.length) {
+      this.hover.target = 0;
+      this.gesture = {mode:'flag',flag};
+      return;
+    }
     const drawing = this.tool && (e.pointerType !== 'touch' || !this.app.penSeen);
     if (drawing) {
       const hit = this.hitPage(e.clientX, e.clientY);
@@ -229,6 +235,14 @@ export class Gestures {
     p.lt = now;
     const g = this.gesture;
 
+    if (g?.mode === 'flag') {
+      if (!g.drag && Math.abs(p.x-p.x0)<5) return;
+      if (!g.drag) this.app.clearPeek();
+      g.drag = true;
+      const bp=this.bookPoint(p.x,p.y);
+      if (bp) this.placeBookmark(bp.x>0,Math.abs(bp.x)/this.d.Wp,false);
+      return;
+    }
     if (g?.mode === 'guide') {
       if (Math.hypot(p.x-p.x0,p.y-p.y0) > 6) {
         clearTimeout(this.holdT);
@@ -377,6 +391,13 @@ export class Gestures {
     if (!p) return;
     clearTimeout(this.holdT);
     const g = this.gesture;
+    if (g?.mode === 'flag') {
+      this.gesture = null;
+      if (e.type==='pointercancel') this.placeBookmark(g.flag.front,g.flag.u);
+      else if (g.drag) this.app.desk.save();
+      else this.app.flagTap({entry:this.entry,flag:g.flag},'reader');
+      return;
+    }
     if (g?.mode === 'guide') {
       this.gesture = null;
       if (e.type === 'pointercancel') return;
@@ -508,7 +529,10 @@ export class Gestures {
 
   /** The mouse over the open book: only the page edge under it answers, the book itself lies still. */
   mouseHover(x, y) {
-    if (this.app.desk.prefs.still || this.app.desk.guide.mode) return;
+    if (this.app.desk.prefs.still || this.app.desk.guide.mode || this.app.desk.notes.current) {
+      this.hover.target = 0;
+      return;
+    }
     const h = this.hover;
     if (this.pickFlag(x, y)) {
       h.target = 0;
@@ -524,7 +548,9 @@ export class Gestures {
       const u = bp && Math.abs(bp.y) < this.d.Hp / 2 ? (bp.x * side) / this.d.Wp : 0;
       const k = side > 0 ? this.s : this.s - 1;
       // (once raised, the edge stays up until the mouse is well off it)
-      if (k >= 0 && k < this.d.leaves && u > (h.target > 0 && h.side === side ? 0.8 : 0.84) && u < 1.02) {
+      const page = this.spreadPages()[side>0?'right':'left'];
+      const pinned = this.meta.stickies?.some(n=>n.page===page);
+      if (!pinned && k >= 0 && k < this.d.leaves && u > (h.target > 0 && h.side === side ? 0.8 : 0.84) && u < 1.02) {
         const gv = bp.y / this.d.Hp;
         if (h.side !== side || h.amount === 0) {
           h.su = u;

@@ -1,6 +1,7 @@
 import { boxes, letterAt } from '../text.js';
 import { clamp } from '../anim.js';
 import { $ } from '../ui-common.js';
+import { readingText } from './flow.js';
 import { units, delay } from './units.js';
 
 export const modes = { '1':'1 line', '3':'3 lines', '5':'5 lines', sentence:'Sentence', paragraph:'Paragraph', fixed:'Fixed gaze' };
@@ -65,7 +66,7 @@ export class Guide {
   select(page, end = false) {
     const r = this.r, mark = r.meta.readSpot;
     this.page = page;
-    this.text = r.text.words(page);
+    this.text = readingText(r.text.words(page),this.prefs.skipLabels);
     this.loading = !this.text && (!r.text.doc || r.text.asked.has(page));
     if (this.loading && r.text.doc) {
       const source = r.text;

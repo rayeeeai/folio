@@ -155,3 +155,24 @@ body[data-still] *,body[data-still] *::before,body[data-still] *::after {transit
 #web-frame iframe {width:100%;height:100%;border:0;animation:enter-ref .32s ease-out}
 #web-page small {font-size:13px;text-align:center;color:var(--text2)}
 body[data-guided] #tray-mini {visibility:hidden}
+
+#note-tabs button.pinned,#note-tabs button.pinned:hover {
+  display:block;touch-action:none;cursor:grab;padding:29px 13px 13px;overflow:hidden;text-align:left;
+  color:#342e24;white-space:pre-wrap;overflow-wrap:anywhere;transform:rotate(-1.2deg);
+  background:linear-gradient(#0000000a 0 22px,#ffffff26 30px,transparent 55px,#00000006),var(--paper);
+  box-shadow:1px 2px 3px #30240826,4px 9px 12px -6px #3024084d;border-radius:1px 2px 11px 1px;
+  font:16px/23px 'Bradley Hand','Kaiti SC',var(--serif);
+}
+#note-tabs button.pinned:active {cursor:grabbing}
+#note-tabs .pin-text {display:block;height:100%;overflow:hidden;background:repeating-linear-gradient(transparent 0 22px,#58472a24 22px 23px)}
+.pin-grip {position:absolute;left:calc(50% - 14px);top:10px;width:28px;height:3px;background:#3e321f3b;border-radius:5px}
+#note-tabs .pinned::after {content:"";position:absolute;bottom:0;right:0;width:17px;height:17px;background:linear-gradient(135deg,transparent 42%,#56431835 50%,#fff8 53%,transparent)}
+#paper-note [data-fold] {font:23px/1 var(--serif)}
+#note-grip::before {margin-left:64px}
+
+.info-settings > .line:first-child > span {font-weight:600}
+.info-settings > .line:first-child > span::before {content:"";display:inline-block;width:12px;height:12px;margin-right:7px;border-radius:3px;background:#eab847;transform:rotate(-6deg)}
+.flag-sides {display:flex;background:var(--fill);padding:3px;border-radius:13px;margin:8px 0}
+.flag-sides button {flex:1;border-radius:10px;min-height:37px;font-size:15px}
+.flag-sides button[aria-pressed=true] {background:var(--panel);box-shadow:0 1px 5px #0002}
+.flag-sides button:disabled {opacity:.4}

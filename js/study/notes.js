@@ -11,13 +11,14 @@ export class Stickies {
     this.r = desk.r;
     this.layer = $('note-tabs');
     this.el = $('paper-note');
-    this.el.innerHTML = `<header><span id="note-grip"></span><button aria-label="Fold note" title="Fold note">${ICON.check}</button></header>
+    this.el.innerHTML = `<header><span id="note-grip"></span><button data-fold aria-label="Fold note" title="Fold to page edge">−</button><button data-pin aria-label="Pin note" title="Pin here">${ICON.check}</button></header>
       <blockquote></blockquote><textarea maxlength="4000" aria-label="Sticky note" placeholder="A thought…" spellcheck="true"></textarea>
       <footer>${colors.map((c,i)=>`<button title="${labels[i]}" aria-label="${labels[i]}" data-color="${i}" style="--dot:${c}"></button>`).join('')}
       <button id="note-bin" title="Remove note" aria-label="Remove note">${ICON.trash}</button></footer>`;
     this.input = this.el.querySelector('textarea');
     this.input.oninput = () => { this.current.body = this.input.value; this.desk.saveSoon() };
-    this.el.querySelector('header button').onclick = () => this.fold();
+    this.el.querySelector('[data-fold]').onclick = () => this.fold(true);
+    this.el.querySelector('[data-pin]').onclick = () => this.fold();
     this.el.querySelector('footer').onclick = e => {
       const color = e.target.closest('[data-color]')?.dataset.color;
       if (color != null) {
@@ -69,6 +70,8 @@ export class Stickies {
     if (this.r.tool) this.r.setTool(null);
     this.desk.ui.setChrome(false);
     this.current = note;
+    note.folded = false;
+    this.r.hover.target = 0;
     this.input.value = note.body;
     const q = this.el.querySelector('blockquote');
     q.textContent = note.quote;
@@ -80,12 +83,14 @@ export class Stickies {
     this.desk.invalidate();
   }
 
-  fold() {
+  fold(collapse = false) {
     if (!this.current) return;
+    this.current.folded = collapse;
     this.input.blur();
     if (!this.current.body.trim()) this.list.splice(this.list.indexOf(this.current),1);
     this.current = this.dragging = null;
     this.el.classList.remove('lifted');
+    this.tabKey = null;
     this.el.hidden = true;
     this.desk.save();
     this.desk.invalidate();
@@ -100,7 +105,9 @@ export class Stickies {
 
   position() {
     const {app} = this.desk, n = this.current;
-    const [x,y] = this.r.pagePx(n.page,n.x,n.y) || [app.width/2,app.height/2];
+    const point = this.r.pagePx(n.page,n.x,n.y);
+    if (!point) return;
+    const [x,y] = point;
     const h = Math.min(app.height,window.visualViewport?.height || innerHeight);
     this.el.style.left = clamp(x-this.el.offsetWidth/2,10,Math.max(10,app.width-this.el.offsetWidth-10))+'px';
     this.el.style.top = clamp(y-28,10,Math.max(10,h-this.el.offsetHeight-10))+'px';
@@ -110,13 +117,15 @@ export class Stickies {
     const handle = $('note-grip');
     handle.onpointerdown = e => {
       handle.setPointerCapture(e.pointerId);
-      this.dragging = true;
+      const pos = this.r.pagePx(this.current.page,this.current.x,this.current.y);
+      if (!pos) return;
+      this.dragging = {dx:e.clientX-pos[0],dy:e.clientY-pos[1]};
       this.el.classList.add('lifted');
     };
     handle.onpointermove = e => {
       if (!this.dragging) return;
-      const hit = this.r.hitPage(e.clientX,e.clientY);
-      if (!hit?.page) return;
+      const hit = this.r.hitPage(e.clientX-this.dragging.dx,e.clientY-this.dragging.dy);
+      if (!hit?.page || !this.desk.visible().includes(hit.page)) return;
       Object.assign(this.current,{page:hit.page,x:hit.u,y:hit.v,anchor:undefined});
       this.position();
     };
@@ -139,36 +148,81 @@ export class Stickies {
       this.open(this.pending);
       this.pending = null;
     }
-    this.layer.hidden = !pages.length || !!this.current;
+    this.layer.hidden = !pages.length;
     if (this.current && !this.dragging && pages.length) this.position();
-    if (this.current || !pages.length) return;
+    if (!pages.length) return;
     const {app} = this.desk;
-    const notes = this.list.filter(n=>pages.includes(n.page)).sort((a,b)=>a.y-b.y);
-    const key = notes.map(n=>n.id).join();
+    const notes = this.list.filter(n=>n !== this.current && pages.includes(n.page)).sort((a,b)=>{
+      // Moving one pinned note past another must not recreate the captured button.
+      if (!a.folded || !b.folded) return Number(!!a.folded)-Number(!!b.folded);
+      return a.y-b.y;
+    });
+    const key = notes.map(n=>n.id+!!n.folded).join();
     if (this.tabKey !== key || this.book !== this.r.meta) {
       this.book = this.r.meta;
       this.tabKey = key;
       this.layer.replaceChildren(...notes.map(n=>{
         const b = document.createElement('button');
-        b.onclick = () => this.open(n);
+        if (!n.folded) {
+          b.className = 'pinned';
+          const grip = document.createElement('span');
+          grip.className = 'pin-grip';
+          const text = document.createElement('span');
+          text.className = 'pin-text';
+          text.textContent = n.body;
+          b.append(grip,text);
+          let drag;
+          b.onpointerdown = e=>{
+            const point = this.r.pagePx(n.page,n.x,n.y);
+            if (!point) return;
+            drag = {x:e.clientX,y:e.clientY,point,moved:false};
+            b.setPointerCapture(e.pointerId);
+          };
+          b.onpointermove = e=>{
+            if (!drag || !b.hasPointerCapture(e.pointerId)) return;
+            const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+            if (!drag.moved && Math.hypot(dx,dy)<5) return;
+            drag.moved=true;
+            const hit=this.r.hitPage(drag.point[0]+dx,drag.point[1]+dy);
+            if (!hit?.page || !this.desk.visible().includes(hit.page)) return;
+            Object.assign(n,{page:hit.page,x:hit.u,y:hit.v,anchor:undefined});
+            this.pin(b,n);
+          };
+          b.onlostpointercapture = ()=>{
+            if (drag?.moved) { this.desk.saveSoon(); this.desk.invalidate() }
+          };
+          b.onclick = e=>{ if (!e.detail || !drag?.moved) this.open(n) };
+        } else b.onclick = () => this.open(n);
         return b;
       }));
     }
     const bottoms = [52,52];
     notes.forEach((n,i)=>{
       const right = this.r.sideWith(n.page) ? 1 : 0;
-      const point = this.r.pagePx(n.page,right,n.y);
       const b = this.layer.children[i];
-      b.hidden = !point;
+      b.style.setProperty('--paper',colors[n.color]);
+      b.title = n.body.slice(0,80);
+      b.setAttribute('aria-label',labels[n.color]+': '+b.title);
+      if (!n.folded) return this.pin(b,n);
+      const point = this.r.pagePx(n.page,right,n.y);
       if (!point) return;
       const y = Math.min(app.height-45,Math.max(point[1]-15,bottoms[right]));
       bottoms[right] = y+32;
       b.style.left = clamp(point[0]-(right ? 24 : 13),1,app.width-38)+'px';
-      b.style.top = y+'px';
-      b.style.setProperty('--paper',colors[n.color]);
-      b.title = n.body.slice(0,80);
-      b.setAttribute('aria-label',labels[n.color]+': '+b.title);
+      b.style.top = Math.round(y)+'px';
     });
+  }
+
+  pin(b,n) {
+    const point = this.r.pagePx(n.page,n.x,n.y);
+    if (!point) return;
+    const {app} = this.desk;
+    const w = Math.min(218,Math.max(130,app.width*(this.r.solo ? .42 : .21)));
+    const h = Math.min(162,w*.78);
+    b.style.width = w+'px';
+    b.style.height = h+'px';
+    b.style.left = Math.round(clamp(point[0]-w/2,4,app.width-w-4))+'px';
+    b.style.top = Math.round(clamp(point[1]-18,4,app.height-h-4))+'px';
   }
 
   row(n,i) {

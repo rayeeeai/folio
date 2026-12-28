@@ -9,7 +9,7 @@ import { Companion } from './compare.js';
 import { progress, dayKey } from './units.js';
 
 const switches = { still:'Reduce motion', steady:'Steady light', matte:'Matte paper', opaque:'Hide reverse print' };
-const defaults = { info:false, keywords:true, figures:true, dense:false, still:matchMedia('(prefers-reduced-motion: reduce)').matches, steady:false, matte:false, opaque:false, shade:70, tint:0, rate:240, mode:'1', rooms:true };
+const defaults = { info:false, skipLabels:true, keywords:true, figures:true, dense:false, still:matchMedia('(prefers-reduced-motion: reduce)').matches, steady:false, matte:false, opaque:false, shade:70, tint:0, rate:240, mode:'1', rooms:true };
 const load = (key) => {
   try { return JSON.parse(localStorage.getItem('folio.'+key)) || {} } catch { return {} }
 };
@@ -48,6 +48,13 @@ export class Desk {
         return;
       }
       if (!e.target.matches('input[type=range]')) return;
+      if (e.target.id==='bookmark-offset') {
+        const flag=this.r.flags.find(f=>f.spread===this.r.s);
+        if (flag) this.r.placeBookmark(flag.front,+e.target.value/100);
+        fill(e.target);
+        $('bookmark-value').textContent=e.target.value+'%';
+        return;
+      }
       const k = e.target.dataset.k;
       this.prefs[k] = +e.target.value;
       fill(e.target);
@@ -328,26 +335,34 @@ export class Desk {
     const prefs = this.prefs;
     const range = (k,name,min,max,step) => `<div class="line"><span>${name}</span><span class="quiet" id="${k}-label">${prefs[k]}${k==='rate'?' / min':'%'}</span></div>
       ${slider({k,min,max,step,value:prefs[k],name})}`;
+    const flag = this.open && this.r.flags.find(f=>f.spread===this.r.s);
+    const spread = this.open && this.r.spreadPages();
     const body = this.ui.openPanel('study','Reading tools',`<div class="study-tools">
-      ${this.open ? `<section><h3>Focus</h3><div class="guide-types">
-      ${Object.entries(modes).map(([key,name])=>`<button data-mode="${key}" aria-pressed="${this.guide.mode===key}">${name}</button>`).join('')}
-      </div><div class="line">
-        <button class="btn" data-action="off" ${!this.guide.mode?'disabled':''}>Off</button>
-        <div class="shade-options">${['Charcoal','Parchment','Pine'].map((name,i)=>`<button aria-label="${name}" title="${name}" data-tint="${i}" aria-pressed="${prefs.tint===i}"></button>`).join('')}</div></div>
-        ${range('shade','Mask opacity',10,100,5)}
-        ${range('rate','Auto advance · words or characters',80,600,10)}
-        <p class="quiet">Tap a line or drag to follow it. Use ↑ ↓ to step, Space to pause or play.</p>
-      </section>
-      <section>
+      <section class="info-settings">
         ${toggle('info','Info Highlight',prefs.info)}
         <details><summary class="quiet">Words, numbers and custom terms</summary>
         ${toggle('keywords','Key terms',prefs.keywords)}
         ${toggle('figures','Numbers and dates',prefs.figures)}
         ${toggle('dense','More keywords',prefs.dense)}
-        <label for="focus-terms">Terms in this book</label>
+        ${this.open ? `<label for="focus-terms">Terms in this book</label>
         <input id="focus-terms" type="text" autocomplete="off" maxlength="500" placeholder="e.g. ocean, 潮汐" value="${esc(this.r.meta.focusTerms||'')}">
-        <p class="quiet">Separate terms with commas. Local rules use word length and repetition. No text leaves your device.</p></details>
+        <p class="quiet">Separate terms with commas. Press I to toggle while reading.</p>` : '<p class="quiet">Open a book to add your own terms. Press I while reading to toggle.</p>'}</details>
       </section>
+      ${this.open ? `<section><h3>Focus</h3><div class="guide-types">
+      ${Object.entries(modes).map(([key,name])=>`<button data-mode="${key}" aria-pressed="${this.guide.mode===key}">${name}</button>`).join('')}
+      </div><div class="line">
+        <button class="btn" data-action="off" ${!this.guide.mode?'disabled':''}>Off</button>
+        <div class="shade-options">${['Charcoal','Parchment','Pine'].map((name,i)=>`<button aria-label="${name}" title="${name}" data-tint="${i}" aria-pressed="${prefs.tint===i}"></button>`).join('')}</div></div>
+        ${toggle('skipLabels','Skip diagram labels',prefs.skipLabels)}
+        ${range('shade','Mask opacity',10,100,5)}
+        ${range('rate','Auto advance · words or characters',80,600,10)}
+        <p class="quiet">Tap a line or drag to follow it. Use ↑ ↓ to step, Space to pause or play.</p>
+      </section>
+      ${flag ? `<section><h3>Bookmark position</h3>
+        <div class="flag-sides">${['Left page','Right page'].map((name,i)=>`<button data-side="${i}" aria-pressed="${flag.front===!!i}" ${(i?spread.right:spread.left) && (i || this.r.s>0)?'':'disabled'}>${name}</button>`).join('')}</div>
+        <div class="line"><span>Distance from spine</span><span id="bookmark-value">${Math.round(flag.u*100)}%</span></div>
+        ${slider({k:'bookmark',min:6,max:94,step:1,value:Math.round(flag.u*100),name:'Distance from spine'}).replace('<input ','<input id="bookmark-offset" ')}
+        <p class="quiet">Drag the red bookmark along the top of either page.</p></section>` : ''}
       <section>${action('note','Add a sticky note','note')}${action('compare',this.compare.meta?'Change reference':'Read side by side','compare')}</section>` : ''}
       <section>${toggle('calm','Low stimulation',Object.keys(switches).every(k=>prefs[k]))}
         <details><summary class="quiet">Motion, light and paper</summary>${Object.entries(switches).map(([k,n])=>toggle(k,n,prefs[k])).join('')}</details>
@@ -362,6 +377,11 @@ export class Desk {
     if (!b) return;
     const {option,action,mode,tint} = b.dataset;
     const p = this.prefs;
+    if (b.dataset.side != null) {
+      this.r.placeBookmark(!!Number(b.dataset.side),+$('bookmark-offset').value/100);
+      for (const el of b.parentElement.children) el.setAttribute('aria-pressed',String(b===el));
+      return;
+    }
     if (option) {
       const value = b.getAttribute('aria-checked') !== 'true';
       if (option === 'calm') for (const k of Object.keys(switches)) p[k] = value;
@@ -370,6 +390,7 @@ export class Desk {
         const k = el.dataset.option;
         el.setAttribute('aria-checked', String(k==='calm' ? Object.keys(switches).every(key=>p[key]) : p[k]));
       }
+      if (option==='skipLabels' && this.guide.mode) this.guide.select(this.here());
       if (option==='rooms') {
         if (!value) this.shelfRoom = null;
         else this.roomChanged();

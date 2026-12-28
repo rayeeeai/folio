@@ -1,4 +1,5 @@
 import { $ } from '../ui-common.js';
+import { readingText } from './flow.js';
 import { boxes } from '../text.js';
 import { signals, visibleUrls, webUrl, linkRect } from './signals.js';
 
@@ -116,15 +117,16 @@ export class PageLayer {
       this.pages.set(n,data);
       this.read(n,data);
     }
-    const key = [pages.join(','),p.info,p.keywords,p.dense,p.figures,r.meta.focusTerms].join(':');
+    const key = [pages.join(','),p.info,p.keywords,p.dense,p.figures,p.skipLabels,r.meta.focusTerms].join(':');
     if (key!==this.key) {
       this.key=key;
       this.items=[];
       this.hint.hidden = true;
       for (const [n,data] of this.pages) {
         const t = data.text;
+        const flow = p.info && readingText(t,p.skipLabels);
         if (p.info && t) for (const s of signals(t.str,p,r.meta.focusTerms)) {
-          for (const b of boxes(t,s.a,s.b)) {
+          for (const b of boxes(s.kind==='custom'?t:flow,s.a,s.b)) {
             const el = document.createElement('i');
             el.className=s.kind;
             this.items.push({n,b,el});

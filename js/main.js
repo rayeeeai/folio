@@ -19,9 +19,9 @@ import { makeBackup, openBackup, restoreBackup } from './backup.js';
 import { importFiles, exportAnnotated, folderShelves, filesFromDrop } from './library.js';
 import { fromFor, fromOf, relay } from './leaves.js';
 import { openPdf, renderPageToCanvas, samplePages, TONE_V } from './pdfdoc.js';
-import { COVER_V, coverCut, judgeCover } from './cover.js';
+import { COVER_V, analyseCover, coverCut, judgeCover } from './cover.js';
 import { GROUPS, ORDERS, layout as arrangeLayout, sortBooks, loadShelves, saveShelves, reconcileShelves, newShelfId, seedManualOrder, orderBetween } from './arrange.js';
-import { chooseLook, hexToRgb, luminance } from './textures.js';
+import { chooseLook, clothify, hexToRgb, luminance } from './textures.js';
 import { PaperMaps } from './papermaps.js';
 import { resetBook } from './textbook.js';
 import { fromType, reliefOf, resolvePaper, loadLibraryPaper, saveLibraryPaper, loadLivingWear, saveLivingWear, loadStrongThrough, saveStrongThrough } from './paper.js';
@@ -318,13 +318,15 @@ class App {
         await wait(1200);
         while (this.reader.active) await wait(2500);
         // (page 1 is outside: is it a cover, and what comes behind it?)
-        const unsure = (x) => x.look && x.look.coverMode === 'image' && x.pages > 1 && (x.cut == null || x.coverV !== COVER_V);
+        const unsure = x => x.look && !x.text && x.look.coverMode==='image' && x.pages>1 && x.cut==null;
         // (the books you are reading first)
         const m = this.metas
-          .filter((x) => (!x.pageTone || x.inner == null || unsure(x)) && !tried.has(x.id))
+          .filter(x => (!x.pageTone || x.inner==null || unsure(x) || x.coverV!==COVER_V) && !tried.has(x.id))
           .sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0))[0];
         if (!m) break;
         tried.add(m.id);
+        if (m.coverV!==COVER_V) await this.restoreFileCover(m).catch(err=>console.warn('cover',err));
+        if (m.pageTone && m.inner!=null && !unsure(m)) continue;
         const blob = await store.getFile(m.id).catch(() => null);
         if (!blob) continue;
         if (blob.size > 150e6) {
@@ -366,10 +368,43 @@ class App {
     }
   }
 
+  // Migrate from the existing thumbnail without reopening large PDFs.
+  // Keep every old page index and any custom cloth selected by the reader.
+  async restoreFileCover(m) {
+    const old = m.look;
+    if (!old) return;
+    if (m.text && old.coverMode!=='image') {
+      m.coverV=COVER_V;
+      return store.putBook(m);
+    }
+    const blob = await store.getCover(m.id);
+    if (!blob) return;
+    const img=await createImageBitmap(blob);
+    const c=document.createElement('canvas');
+    c.width=img.width; c.height=img.height;
+    c.getContext('2d').drawImage(img,0,0);
+    img.close();
+    const a=analyseCover(c);
+    c.width=c.height=1;
+    if (!this.metas.includes(m) || m.coverV===COVER_V) return;
+    if (this.reader.active && this.reader.meta===m) {
+      this.toneTried.delete(m.id);
+      return;
+    }
+    const generated=chooseLook(m.id,m.title,null).cloth;
+    const automatic=near(old.cloth,generated) || near(old.cloth,clothify(a.edge || a.dominant));
+    m.coverV=COVER_V;
+    if (!a.visible || m.customCover || (!automatic && old.coverMode==='cloth')) return store.putBook(m);
+    const next=chooseLook(m.id,m.title,{...a,fileCover:true});
+    if (old.coverMode!=='image') m.cut=1;
+    m.look={...old,coverMode:'image'};
+    if (automatic && !m.customCloth) Object.assign(m.look,{cloth:next.cloth,ink:next.ink,accent:next.accent});
+    await this.updateMeta(m,{retexture:true});
+  }
+
   /**
-   * Page 1 is on the outside of this book: is that right (cover.js)? If it only got there by its colour, as it did before
-   * COVER_V 2, it comes back inside and the book gets a cloth like any other; what you chose yourself stays. A page of print
-   * is inside either way. `doc` is null for a very large file: its cover's picture and its paper's colour have to do.
+   * Decide which page starts the readable leaves without changing the cover.
+   * For large files, use the stored thumbnail and paper tone.
    */
   async judge(meta, doc) {
     let canvas;
@@ -386,7 +421,7 @@ class App {
     }
     const v = await judgeCover(canvas, doc, meta.pageTone);
     canvas.width = canvas.height = 1;
-    const cut = v.text ? 1 : meta.cut ?? (doc ? await coverCut(doc) : undefined);
+    const cut = v.text || !v.designed ? 1 : meta.cut ?? (doc ? await coverCut(doc) : undefined);
     const cur = this.metas.find((x) => x.id === meta.id); // (the library may have been reloaded meanwhile)
     const r = this.reader;
     if (!cur || !cur.look || cur.look.coverMode !== 'image') return;
@@ -394,18 +429,10 @@ class App {
       this.toneTried.delete(cur.id); // (its pages stay where they are while you read: again when it is shut)
       return;
     }
-    const wrong = cur.coverV !== COVER_V && v.filled && !v.designed;
     if (cur.cut !== 1) cur.cut = cut;
     cur.coverV = COVER_V;
-    if (wrong) {
-      const was = chooseLook(cur.id, cur.title, { ...v, designed: true });
-      const { cloth, ink, accent, coverMode } = chooseLook(cur.id, cur.title, v);
-      // (a cloth of your own choice stays)
-      this.setLook(cur, near(cur.look.cloth, was.cloth) ? { cloth, ink, accent, coverMode } : { coverMode });
-    } else {
-      await this.lay(cur);
-      await store.putBook(cur);
-    }
+    await this.lay(cur);
+    await store.putBook(cur);
   }
 
   // ---------------------------------------------------------------- flags
@@ -442,7 +469,7 @@ class App {
     const pk = this.peek;
     if (!pk) return;
     this.clearPeek();
-    if (pk.where === 'reader') this.reader.jumpTo(pk.flag.spread);
+    if (pk.where === 'reader') this.reader.goToPage(pk.flag.page);
     else if (!this.reader.isOpen) {
       this.ui.closePanel();
       this.reader.open(pk.entry, { at: pk.flag.page });
@@ -874,6 +901,8 @@ class App {
   }
 
   setLook(meta, patch) {
+    if (patch.cloth) meta.customCloth = true;
+    if (patch.coverMode) meta.customCover = true;
     const look = { ...meta.look, ...patch };
     if (patch.cloth) {
       const dark = luminance(look.cloth) < 0.3;
@@ -1306,7 +1335,7 @@ class App {
   }
 
   onPointerDown(e) {
-    if (this.reader.isOpen && this.ui.chromeHidden && (e.clientY < 70 || e.clientY > this.height - 90) && !this.reader.hitBook(e.clientX, e.clientY)) {
+    if (this.reader.isOpen && this.ui.chromeHidden && (e.clientY < 70 || e.clientY > this.height - 90) && !this.reader.pickFlag(e.clientX,e.clientY) && !this.reader.hitBook(e.clientX, e.clientY)) {
       this.ui.pokeChrome(); // a touch at the top or bottom edge brings the bars back (but a page's corner is there to be taken hold of)
       return;
     }
@@ -1359,7 +1388,7 @@ class App {
       // the mouse near the top or the bottom brings the bars; while you're close to the text, only right at the edge, and if it stays
       const near = this.reader.zoomed;
       clearTimeout(this.edgeT);
-      if (e.target === this.canvas && (e.clientY < (near ? 60 : 80) || (!this.desk.guide.mode && e.clientY > this.height - (near ? 60 : 110)))) {
+      if (e.target === this.canvas && (e.clientY < (near ? 60 : 80) || (!this.desk.guide.mode && e.clientY > this.height - (near ? 60 : 110))) && !this.reader.pickFlag(e.clientX,e.clientY)) {
         if (near && this.ui.chromeHidden) this.edgeT = setTimeout(() => this.reader.isOpen && this.ui.pokeChrome(), 200);
         else this.ui.pokeChrome();
       }
@@ -1498,6 +1527,7 @@ class App {
 
   onWheel(e) {
     e.preventDefault();
+    if (this.desk.notes.current) return;
     if (this.reader.isOpen) {
       if (!this.desk.guide.wheel(e)) this.reader.wheel(e);
       return;

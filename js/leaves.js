@@ -40,6 +40,16 @@ export function readTo(meta) {
   return meta.spread ? pageOf(fromOf(meta), meta.pages || 1, meta.spread) : 0;
 }
 
+/** Bookmarks live on one face of a leaf. The offset is measured out from the spine. */
+export function flagPlace(meta, s) {
+  const from = fromOf(meta);
+  const {left,right} = pagesAt(from,meta.pages,s);
+  const saved = meta.flagPlaces?.[s];
+  const front = !!right && (!left || s===0 || saved?.front!==false);
+  const u = Number.isFinite(saved?.u) ? Math.min(.94,Math.max(.06,saved.u)) : null;
+  return {front,u,page:(front?right:left) || pageOf(from,meta.pages,s),k:front?s:Math.max(0,s-1)};
+}
+
 /** Where a book that hasn't been read yet is opened. */
 export const startOf = (meta) => (meta.rtl ? leavesOf(meta.pages, fromOf(meta)) : 0);
 
@@ -65,8 +75,19 @@ export function relay(meta, to) {
     meta.spread = spreadOf(to, n);
     meta.side = onRight(to, n) ? 1 : 0;
   } else if (meta.spread) meta.spread = moved(meta.spread, from, to);
-  if (meta.bookmarks) meta.bookmarks = [...new Set(meta.bookmarks.map((s) => moved(s, from, to)))].sort((a, b) => a - b);
-  if (meta.flagNames) meta.flagNames = Object.fromEntries(Object.entries(meta.flagNames).map(([s, name]) => [moved(+s, from, to), name]));
+  // A placed bookmark follows the marked page even if its side changes.
+  const places = {};
+  const destination = s => {
+    const saved = meta.flagPlaces?.[s];
+    if (!saved) return moved(s,from,to);
+    const page = flagPlace(meta,s).page;
+    const spread = spreadOf(to,page);
+    places[spread] = {...saved,front:onRight(to,page)};
+    return spread;
+  };
+  if (meta.bookmarks) meta.bookmarks = [...new Set(meta.bookmarks.map(destination))].sort((a,b)=>a-b);
+  if (meta.flagNames) meta.flagNames = Object.fromEntries(Object.entries(meta.flagNames).map(([s,name])=>[destination(+s),name]));
+  if (meta.flagPlaces) meta.flagPlaces = places;
   if ((to - from) % 2) delete meta.inner; // (the other side of every page is at the spine now: to be measured again)
   if (to === 1) delete meta.from;
   else meta.from = to;

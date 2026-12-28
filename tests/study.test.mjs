@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { units, progress, delay, relocate } from '../js/study/units.js';
 import { signals, webUrl, visibleUrls, linkRect } from '../js/study/signals.js';
 
+import { readingText, needsPictureBounds, pictureBounds } from '../js/study/flow.js';
+import { flagPlace, relay } from '../js/leaves.js';
+
 function page(...rows) {
   let str = '';
   const lines = rows.map((row,i)=>{
@@ -77,4 +80,57 @@ test('links preserve offsets and reject scripts and credentials',()=>{
 test('PDF link rectangles account for page margins and reversed axes',()=>{
   const vp = {width:100,height:100,convertToViewportRectangle:()=>[85,80,10,20]};
   assert.deepEqual(linkRect([],vp,.5),{x0:.1,x1:.85,y0:.35,y1:.65});
+});
+
+test('focus skips axis ticks and image labels without dropping arithmetic or prose',()=>{
+  const wanted = ['在原点右边 3 个单位。','The length is 5 cm.','x + 3 = 5','3x','x²','x-1','4 − 2 − 1'];
+  const t = page('−3','−2','-1','0','1','2','3','A B C','−3 −2 −1 0 1 2 3','图2.3','Label 42',...wanted);
+  t.lines[10].inPicture = true;
+  const flow = readingText(t);
+  assert.deepEqual(units(flow,'1').map(u=>t.str.slice(u.a,u.b)),wanted);
+  assert.equal(flow.lines[0],t.lines[11]);
+  assert.equal(readingText(t,false),t);
+  assert.equal(t.lines.length,18);
+});
+
+test('filtered labels break sentences and paragraphs while retaining source positions',()=>{
+  const t = page('Start here','17','then read','the rest.');
+  const flow = readingText(t);
+  for (const mode of ['sentence','paragraph']) {
+    assert.deepEqual(units(flow,mode).map(u=>t.str.slice(u.a,u.b)),['Start here','then read\nthe rest.']);
+  }
+  const lines = units(flow,'3');
+  assert.equal(lines.length,3);
+  assert.equal(lines[1].a,t.lines[2].a);
+  assert.equal(lines[0].to,t.lines[3].b);
+});
+
+test('PDF image bounds respect padding and ignore full page scans',()=>{
+  assert.equal(needsPictureBounds(page('A sentence about distances.','24')),false);
+  assert.equal(needsPictureBounds(page('Label 42','24')),true);
+  const ops = {save:1,transform:2,paintImageXObject:3,restore:4};
+  const list = {fnArray:[1,2,3,4,2,3],argsArray:[null,[20,0,0,-30,10,60],null,null,[100,0,0,100,0,0],null]};
+  const vp = {width:100,height:100,transform:[1,0,0,1,0,0]};
+  const [b,...rest] = pictureBounds(list,ops,(_,m)=>m,vp,.01,.005,0,.25);
+  assert.deepEqual(b,{x0:.1,x1:.3,y0:.4,y1:.55});
+  assert.deepEqual(rest,[]);
+});
+
+test('bookmark placement respects the leaf face and clamps to the paper',()=>{
+  const m = {pages:6,flagPlaces:{0:{front:false,u:0},1:{front:false,u:.42},3:{front:true,u:1}}};
+  assert.deepEqual(flagPlace(m,0),{front:true,u:.06,page:1,k:0});
+  assert.deepEqual(flagPlace(m,1),{front:false,u:.42,page:2,k:0});
+  assert.deepEqual(flagPlace(m,2),{front:true,u:null,page:5,k:2});
+  assert.deepEqual(flagPlace(m,3),{front:false,u:.94,page:6,k:2});
+});
+
+test('bookmark names and offsets follow the page when a cover moves outside',()=>{
+  const m = {pages:10,bookmarks:[2],flagPlaces:{2:{front:false,u:.31}},flagNames:{2:'Chapter'}};
+  relay(m,3);
+  assert.deepEqual(m.bookmarks,[1]);
+  assert.deepEqual(flagPlace(m,1),{front:false,u:.31,page:4,k:0});
+  assert.equal(m.flagNames[1],'Chapter');
+  relay(m,2);
+  assert.deepEqual(flagPlace(m,1),{front:true,u:.31,page:4,k:1});
+  assert.equal(m.flagNames[1],'Chapter');
 });

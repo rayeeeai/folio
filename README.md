@@ -8,7 +8,7 @@ This fork adds optional reading aids to [proclus381’s Folio](https://github.co
 
 1. Add a PDF, EPUB, Markdown or plain text file. Select the book and press **Enter** to open it.
 2. Press **F**, then tap a line to place the reading guide. Use **↑** and **↓** to step through the page. Press **Space** to start or pause automatic advance.
-3. Press **I** to see suggested highlights. Open **Reading tools → Words, numbers and custom terms** to choose what stands out.
+3. Press **I** while reading or use the first switch in **Reading tools → Info Highlight**. Expand **Words, numbers and custom terms** to choose what stands out. On the shelf, go to **Settings → Reading tools**.
 4. Press **N** to leave a note or **D** to put a second book beside the first. **Esc** dismisses the current tool or closes the book.
 
 ## What changed
@@ -18,7 +18,9 @@ This fork adds optional reading aids to [proclus381’s Folio](https://github.co
 | Focus reading | Follow one, three or five lines, a sentence or a paragraph. Fixed gaze brings successive lines to the same spot. Adjust mask color, opacity and pace. At 100% opacity the surrounding print disappears. |
 | Low stimulation | Turn on reduced motion, steady illumination, matte paper and reduced show-through together or individually. Reduced motion defaults to the system preference. |
 | Info Highlight | Amber marks suggested keywords, blue marks numbers and dates, and pink marks literal terms saved for the book. Adjust keyword density or disable a category. The marks are temporary and leave the PDF and pen annotations unchanged. |
-| Sticky notes | Start from a text selection, the current focus line or a page. Drag the top edge, pick one of five colors, then fold the note into a page tab. Click the tab or use **Contents and notes** to return. Folding an empty note discards it. |
+| Sticky notes | Start from a text selection, the current focus line or a page. Choose a color and press the check mark, press **Esc** or click outside to pin it. Drag the paper to move it, even across the gutter. Click to edit and press **−** to fold it into a tab. Closing an empty note discards it. |
+| Bookmark position | Press **B** to mark the spread. Drag the red bookmark along the top of either available leaf, or use **Reading tools → Bookmark position** to choose a side and adjust the distance from the spine. Each spread remembers its own position. |
+| Covers and spines | Folio uses a nonblank PDF first page or an embedded EPUB cover. It also looks for cover documents and single illustrations on EPUB title pages. The spine picks up the dominant color across the cover. Books without usable artwork get a generated binding. A PDF first page that looks like body text remains readable inside. |
 | Reading progress | The progress indicator shows a percentage and an estimate for the chapter or book. Reading tools shows active time today, over the last seven days and in this book. Estimates start at 75 seconds per page and adapt to recent page turns. |
 | Resume and room memory | Reopen a book to return to its saved place. A guided line or selection leaves a precise marker when the text layer is available. Each book can remember its lighting and wall theme. A timed candle keeps its own timer. |
 | Two books | Choose a reference and drag the divider. Use independent page controls or press **Link** to synchronize turns relative to the two current pages. Narrow windows stack the books. The reference remembers its own page. |
@@ -27,6 +29,8 @@ This fork adds optional reading aids to [proclus381’s Folio](https://github.co
 ### Text and links
 
 The guide and highlights share character coordinates from the document’s text layer. A manual ruler is available on image-only pages. There is no OCR or PDF reflow. Columns, headers, unusual fonts and the document’s reading order can affect text selection and sentence boundaries.
+
+**Reading tools → Focus → Skip diagram labels** is on by default. It skips likely axis ticks, isolated numbers and short labels inside illustrations. The filter uses text patterns and available image bounds. It can miss labels or skip a standalone numeric answer, so turn it off for tables and exercises where every value matters. Search, copy and explicit highlight terms still use the full text.
 
 The highlighting controls take inspiration from [Info Highlight](https://info-lens.app/info-highlight). This implementation runs locally using word segmentation, length, repetition, numbers and your own terms. It uses no language model and sends no passages to an analysis service. For exact matches, enter up to 32 comma-separated terms.
 

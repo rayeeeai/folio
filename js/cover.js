@@ -10,8 +10,8 @@ import { renderPageToCanvas, rgbToHsl } from './pdfdoc.js';
 import { OPS, Util } from '../vendor/pdfjs/pdf.min.mjs';
 import { pdfNames, printedNumbers, readPage } from './text.js';
 
-/** How a book's cover was told (meta.coverV): before 2, by page 1 alone. */
-export const COVER_V = 2;
+/** Version 3 separates the shelf preview from the first readable page. */
+export const COVER_V = 3;
 
 const SAME = 13; // colours this near (in Lab) are the same paper: older leaves are browner, scanners drift
 const LINES = 0.2; // the share of a page's height that lines of print must fill
@@ -184,6 +184,7 @@ export function analyseCover(canvas) {
   const { w, h, px } = shrunk(canvas, 48);
   let inked = 0;
   let satSum = 0;
+  let visible = 0;
   const buckets = new Map();
   const edge = [0, 0, 0, 0];
   for (let y = 0; y < h; y++) {
@@ -194,6 +195,7 @@ export function analyseCover(canvas) {
       const b = px[i + 2];
       const [, s, l] = rgbToHsl(r, g, b);
       satSum += s;
+      if (Math.min(r,g,b)<237) visible++;
       if (l < 0.86 || s > 0.25) inked++;
       if (x < 4) {
         edge[0] += r;
@@ -228,7 +230,7 @@ export function analyseCover(canvas) {
     }
   }
   const hex = (rgb) => (rgb ? '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('') : null);
-  return { designed: inkFrac > 0.5 || (meanSat > 0.2 && inkFrac > 0.3), dominant: hex(best), edge: hex(edge.slice(0, 3).map((v) => v / edge[3])) };
+  return { visible: visible >= Math.max(2,total*.0008), designed: inkFrac > 0.5 || (meanSat > 0.2 && inkFrac > 0.3), dominant: hex(best), edge: hex(edge.slice(0, 3).map((v) => v / edge[3])) };
 }
 
 /**
@@ -242,7 +244,9 @@ export async function judgeCover(canvas, doc, tone = null) {
   const own = groundOf(canvas);
   const paper = papery(own);
   const text = (paper || !a.designed) && printLines(canvas) >= LINES;
-  const v = { ...a, filled: a.designed, text };
+  // A pale or typographic cover is still a valid preview. Only a confident
+  // cover detection lets us remove the first page from the readable leaves.
+  const v = { ...a, fileCover:a.visible, filled: a.designed, text };
   if (a.designed) v.designed = !text && (await differs(canvas, own, paper, doc, tone));
   return v;
 }

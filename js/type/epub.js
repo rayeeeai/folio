@@ -154,6 +154,26 @@ export async function readEpub(bytes, { picture = async () => null, step = null 
     docs.push(d);
   }
 
+  // Some EPUBs declare only a cover document or put a single unnamed
+  // illustration on their first page. Resolve the image in its own directory.
+  if (!story.cover?.bytes) {
+    const guide = all(opf,'reference').find(x=>x.a.type==='cover' && x.a.href);
+    const ref = guide && join(opfAt,guide.a.href)[0];
+    const d = docs.find(d=>d.href===ref) || docs.find(d=>/cover/i.test(d.href)) || docs.find(d=>d.read);
+    if (d) {
+      const pics = [...all(d.body,'img'), ...all(d.body,'image')];
+      const im = pics[0];
+      const src = im && (im.a.src || im.a['xlink:href'] || im.a.href);
+      if (src && !/^[\w-]+:/.test(src) && (d.href===ref || /cover/i.test(d.href) || (pics.length===1 && textOf(d.body).trim().length<65))) {
+        const [href]=join(d.href,src);
+        const file=[...items.values()].find(it=>it.href===href && /^image\//.test(it.type));
+        const bytes=file && await zip.read(href);
+        const dim=bytes && sizeOf(bytes);
+        if (bytes && (!dim || (dim.w>=120 && dim.h>=120))) story.cover={href,type:file.type,bytes};
+      }
+    }
+  }
+
   // its contents: { title, depth, node }
   const toc = await contents(zip, opf, opfAt, items, docs, ids);
   const starts = new Map();

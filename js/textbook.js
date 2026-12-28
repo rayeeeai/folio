@@ -3,7 +3,7 @@
 // highlighted go with the words, and what you wrote by hand with the line it stands beside.
 
 import { relocate } from './study/units.js';
-import { fromOf, leavesOf, pagesAt, spreadOf, startOf } from './leaves.js';
+import { flagPlace, fromOf, leavesOf, onRight, pagesAt, spreadOf, startOf } from './leaves.js';
 import { openPdf, readOutline } from './pdfdoc.js';
 import * as store from './store.js';
 import { followsWords, moveMarks } from './textmarks.js';
@@ -208,9 +208,14 @@ export async function carry(from, to) {
     return n;
   };
   const spread = meta.spread != null && meta.spread !== startOf(meta) ? Math.min(go(meta.spread), leavesOf(to.pages)) : null;
-  const flagNames = {};
+  const flagNames = {}, flagPlaces = {};
   const flags = (meta.bookmarks || []).map((s) => {
-    const n = go(s);
+    const place = meta.flagPlaces?.[s];
+    const w = place ? was.at(flagPlace(meta,s).page) : word(s);
+    const page = now.page(w);
+    const n = spreadOf(1,page);
+    kept[n] = w;
+    if (place) flagPlaces[n] = {...place,front:onRight(1,page)};
     if ((meta.flagNames || {})[s]) flagNames[n] = meta.flagNames[s];
     return n;
   });
@@ -223,7 +228,7 @@ export async function carry(from, to) {
       before.destroy();
     }
   }
-  return { spread, bookmarks: [...new Set(flags)].sort((a, b) => a - b), flagNames, at: kept, marks };
+  return { spread, bookmarks: [...new Set(flags)].sort((a, b) => a - b), flagNames, flagPlaces, at: kept, marks };
 }
 
 /** Are two of them set alike, so that a page of one is that page of the other? */
@@ -263,6 +268,7 @@ export async function resetBook(meta, choice, { ready = null, step = null } = {}
   else delete meta.rtl;
   meta.spread = gone.spread ?? startOf(meta);
   meta.bookmarks = gone.bookmarks;
+  meta.flagPlaces = gone.flagPlaces;
   if (Object.keys(gone.flagNames).length) meta.flagNames = gone.flagNames;
   else delete meta.flagNames;
   for (const k of ['side', 'near', 'nums', 'own', 'from']) delete meta[k];

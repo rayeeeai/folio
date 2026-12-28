@@ -683,14 +683,17 @@ export class Reader {
     while (i < NARC - 1 && STATIONS[i] < f.u) i++;
     const top = (NR - 1) * n;
     const at = (k, out) => out.set(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
-    at(top + i, _P);
+    const mix = (f.u-STATIONS[i-1])/(STATIONS[i]-STATIONS[i-1]);
+    at(top + i - 1, _P);
+    _P.lerp(at(top + i, _w),mix);
     at(top + i + 1, _T);
     at(top + i - 1, _w);
     _T.sub(_w).normalize();
     let j = NR - 2;
     while (j > 0 && LV[NR - 1] - LV[j] < 0.02) j--;
-    at(j * n + i, _w);
-    _U.copy(_P).sub(_w).normalize();
+    at(j * n + i - 1, _U);
+    _U.lerp(at(j * n + i, _w),mix);
+    _U.subVectors(_P,_U).normalize();
     _N.crossVectors(_T, _U).normalize();
   }
 
@@ -1046,12 +1049,25 @@ export class Reader {
   }
 
 
+  placeBookmark(front,u,save=true) {
+    if (!this.meta.bookmarks?.includes(this.s)) return;
+    const places = this.meta.flagPlaces ||= {};
+    places[this.s] = {front, u:clamp(u,.06,.94)};
+    this.syncFlags();
+    if (save) this.app.desk.saveSoon();
+  }
+
   toggleBookmark() {
     const b = new Set(this.meta.bookmarks || []);
     if (b.has(this.s)) {
       b.delete(this.s);
       if (this.meta.flagNames) delete this.meta.flagNames[this.s];
-    } else b.add(this.s);
+      if (this.meta.flagPlaces) delete this.meta.flagPlaces[this.s];
+    } else {
+      b.add(this.s);
+      const page = this.app.desk.here();
+      (this.meta.flagPlaces ||= {})[this.s] = {front:this.solo ? !!this.side : this.app.desk.guide.mode ? !!this.sideWith(page) : true};
+    }
     this.meta.bookmarks = [...b].sort((a, c) => a - c);
     store.putBook(this.meta).catch(() => {});
     this.syncFlags();

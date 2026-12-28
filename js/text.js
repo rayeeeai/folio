@@ -4,7 +4,8 @@
 // stands, so that words can be marked, picked up and highlighted (words.js). And from the numbers printed at the heads
 // and feet of the pages, which page is called what.
 
-import { Util } from '../vendor/pdfjs/pdf.min.mjs';
+import { needsPictureBounds, pictureBounds } from './study/flow.js';
+import { Util, OPS } from '../vendor/pdfjs/pdf.min.mjs';
 import * as notes from './textstore.js';
 
 // ------------------------------------------------------------------ the way words are compared
@@ -191,6 +192,15 @@ export async function readPage(doc, n, place = 0) {
     if (it.hasEOL) close();
   }
   close();
+  if (place && needsPictureBounds({str,lines})) {
+    try {
+      const bounds=pictureBounds(await page.getOperatorList(),OPS,Util.transform,vp,sx,sy,ox,oy);
+      for (const l of lines) {
+        const x=(l.x0+l.x1)/2, y=(l.y0+l.y1)/2;
+        l.inPicture=bounds.some(b=>x>=b.x0 && x<=b.x1 && y>=b.y0 && y<=b.y1);
+      }
+    } catch { /* Unavailable drawing commands leave text-only filtering intact. */ }
+  }
   page.cleanup();
   if (!place) return { str };
   // from each line to the one under it
