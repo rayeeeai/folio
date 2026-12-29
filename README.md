@@ -4,6 +4,12 @@
 
 This fork adds optional reading aids to [proclus381’s Folio](https://github.com/proclus381/folio/tree/a158af032972846b8e803809348fd7e8ce88d636). It keeps the original 3D bookshelf, page turns, lighting and pen tools. The new controls live in **Reading tools** in the top bar of an open book.
 
+## Interface language
+
+Folio starts in **Simplified Chinese**. Open the gear icon and select **设置 → 界面语言 → English** to switch to English. Choose **Settings → Language → 简体中文** to switch back. The controls update in place and the choice is saved in this browser. If browser storage is disabled, the choice lasts for the current session.
+
+The interface language does not change a book’s text, title, annotations, saved reading position or narration language. Both sets of interface messages are available offline.
+
 ## First session
 
 1. Add a PDF, EPUB, Markdown or plain text file. Select the book and press **Enter** to open it.
@@ -69,6 +75,7 @@ node scripts/update-cache.mjs
 
 Run the cache script after changing runtime files and commit the resulting `sw.js`. GitHub Pages serves the root of `main` with `.nojekyll`.
 
+- [Language preferences](js/i18n.js) and [Simplified Chinese translations](js/zh-CN.js) localize interface strings. Pass UI labels to `tr` and render user content separately.
 - [Reading tools](js/study/desk.js) coordinates controls, time, saved places and lighting.
 - [Guide](js/study/guide.js) and [text units](js/study/units.js) handle navigation and masks.
 - [Page layer](js/study/layer.js) and [signals](js/study/signals.js) locate links and highlights.

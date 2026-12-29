@@ -1,3 +1,4 @@
+import { tr, zh } from './i18n.js';
 // Reading lights. A candle for a timed sitting, and room lights you switch on and leave on: an oil lamp, a banker's
 // lamp, a fire off to one side, a sunny window or a rainy one (lights.js), each with a few settings kept inside what
 // that real source can do: warmth (or time of day), brightness, side, liveliness.
@@ -229,7 +230,7 @@ export class Lighting {
     const L = LIGHTS.candle;
     const pp = `${pages} page${pages === 1 ? '' : 's'}`;
     const mins = `${Math.max(1, minutes)} min`;
-    this.app.ui.toast(`${reason === 'done' ? L.ended : L.out}: ${mins}, ${pp}`, reason === 'done' ? 4200 : 3000);
+    this.app.ui.toast(zh ? `${tr(reason === "done" ? L.ended : L.out)}，阅读 ${Math.max(1, minutes)} 分钟，共 ${pages} 页` : `${reason === 'done' ? L.ended : L.out}: ${mins}, ${pp}`, reason === 'done' ? 4200 : 3000);
     this.app.ui.syncLight(this);
   }
 

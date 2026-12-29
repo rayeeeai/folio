@@ -660,6 +660,10 @@ input[type='range']::-moz-range-thumb {
   color: var(--text2);
   font-variant-numeric: tabular-nums;
 }
+.language-setting { flex-wrap: wrap; }
+.language-setting .seg { width: 184px; max-width: 100%; }
+.language-setting button { font: 500 14px var(--ui); white-space: nowrap; }
+.seg [aria-pressed='true'],
 .seg [aria-checked='true'],
 .seg [aria-selected='true'] {
   background: var(--raised);

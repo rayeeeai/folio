@@ -1,3 +1,4 @@
+import { tr, zh } from './i18n.js';
 // The room: what light you read by, the wall, the board the books stand on.
 import { ICON, nameIt } from './icons.js';
 import { DIM, LIGHTS } from './lighting.js';
@@ -124,7 +125,7 @@ export class RoomUI {
     this.rowsFor = id;
     const box = $('lp-more');
     // (no light on: the day's own; one that is has its brightness among its settings)
-    $('lp-day').innerHTML = id ? '' : slider({ k: 'day', min: DIM[0], max: DIM[1], step: 0.02, value: L.daylight, name: 'Daylight', from: 'dim', to: 'bright' });
+    $('lp-day').innerHTML = id ? '' : slider({ k: 'day', min: DIM[0], max: DIM[1], step: 0.02, value: L.daylight, name: tr('Daylight'), from: 'dim', to: 'bright' });
     if (!id) {
       box.textContent = '';
       this.placePop();
@@ -136,18 +137,18 @@ export class RoomUI {
     const side = L.sideOf(id);
     const seg = (b) => `<button type="button" role="radio" ${b}</button>`;
     box.innerHTML = [
-      range('brightness', D.brightness, 0.05, { name: BRIGHT[id], from: 'dim', to: 'bright' }),
-      D.warmth ? range('warmth', D.warmth, 25, { name: 'Warmth', from: '<svg></svg>', to: '<svg></svg>', style: `--tr:linear-gradient(90deg,${glow(D.warmth[0])},color-mix(in srgb,${glow(D.warmth[1])},#fff 45%))` }) : '',
+      range('brightness', D.brightness, 0.05, { name: tr(BRIGHT[id]), from: 'dim', to: 'bright' }),
+      D.warmth ? range('warmth', D.warmth, 25, { name: tr('Warmth'), from: '<svg></svg>', to: '<svg></svg>', style: `--tr:linear-gradient(90deg,${glow(D.warmth[0])},color-mix(in srgb,${glow(D.warmth[1])},#fff 45%))` }) : '',
       D.time
-        ? `<div class="sl"><button type="button" class="ib" data-clock="1" aria-pressed="${!!s.clock}" aria-label="Follow the clock" title="Follow the clock">${ICON.clock}</button>${slider({ k: 'time', min: D.time[0], max: D.time[1], step: 0.25, value: s.time, name: 'Time of day', style: `--tr:${DAYLONG}` })
+        ? `<div class="sl"><button type="button" class="ib" data-clock="1" aria-pressed="${!!s.clock}" aria-label="${tr("Follow the clock")}" title="${tr("Follow the clock")}">${ICON.clock}</button>${slider({ k: 'time', min: D.time[0], max: D.time[1], step: 0.25, value: s.time, name: tr('Time of day'), style: `--tr:${DAYLONG}` })
             .replace(/^<div class="sl">/, '')
             .replace(/<\/div>$/, '')}<span id="lp-time"></span></div>`
         : '',
-      D.liveliness ? range('liveliness', D.liveliness, 0.05, { name: LIVELY[id], from: 'calm', to: 'lively' }) : '',
+      D.liveliness ? range('liveliness', D.liveliness, 0.05, { name: tr(LIVELY[id]), from: 'calm', to: 'lively' }) : '',
       D.timer
-        ? `<div class="line"><div class="seg" role="radiogroup" aria-label="Minutes" style="flex:1">${MINUTES.map((m) => seg(`data-min="${m}" aria-checked="${m === this.minutes}" aria-label="${m} minutes">${m}`)).join('')}</div><span id="lp-left" class="quiet" style="font-size:16px;font-variant-numeric:tabular-nums"></span><button type="button" class="btn" data-more="5" aria-label="Five more minutes" style="padding:0 14px">+5</button></div>`
+        ? `<div class="line"><div class="seg" role="radiogroup" aria-label="${tr("Minutes")}" style="flex:1">${MINUTES.map((m) => seg(`data-min="${m}" aria-checked="${m === this.minutes}" aria-label="${m}${zh ? ' 分钟' : ' minutes'}">${m}`)).join('')}</div><span id="lp-left" class="quiet" style="font-size:16px;font-variant-numeric:tabular-nums"></span><button type="button" class="btn" data-more="5" aria-label="${tr("Five more minutes")}" style="padding:0 14px">+5</button></div>`
         : '',
-      `<div class="line" style="margin-top:4px"><div class="seg" role="radiogroup" aria-label="Side" style="width:112px">${seg(`data-side="-1" aria-checked="${side < 0}" aria-label="On the left" title="On the left">${ICON.lampLeft}`)}${seg(`data-side="1" aria-checked="${side > 0}" aria-label="On the right" title="On the right">${ICON.lampRight}`)}</div></div>`,
+      `<div class="line" style="margin-top:4px"><div class="seg" role="radiogroup" aria-label="${tr("Side")}" style="width:112px">${seg(`data-side="-1" aria-checked="${side < 0}" aria-label="${tr("On the left")}" title="${tr("On the left")}">${ICON.lampLeft}`)}${seg(`data-side="1" aria-checked="${side > 0}" aria-label="${tr("On the right")}" title="${tr("On the right")}">${ICON.lampRight}`)}</div></div>`,
     ].join('');
     this.syncTime();
     this.placePop();
@@ -178,7 +179,7 @@ export class RoomUI {
     b.dataset.on = String(!!(L.room || c));
     const m = c ? Math.ceil(c.remaining / 60) : 0;
     $('light-time').textContent = c ? `${m}′` : '';
-    nameIt(b, ['Light and room', L.room && LIGHTS[L.room].label, c && `candle, ${m} minutes left`].filter(Boolean).join(': '));
+    nameIt(b, [tr('Light and room'), L.room && tr(LIGHTS[L.room].label), c && (zh ? `蜡烛剩余 ${m} 分钟` : `candle, ${m} minutes left`)].filter(Boolean).join(': '));
     if ($('light-pop').hidden) return;
     for (const t of $('lp-lights').children) t.setAttribute('aria-pressed', String(L.isOn(t.dataset.light)));
     $('lp-dark').setAttribute('aria-pressed', String(L.dark));

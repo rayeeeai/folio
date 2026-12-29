@@ -1,3 +1,4 @@
+import { bindControls, tr, zh } from './i18n.js';
 // Folio — app bootstrap: renderer, scene, lights, camera framing, input routing, library state.
 
 import { Desk } from './study/desk.js';
@@ -132,6 +133,8 @@ class App {
     this.lighting = new Lighting(this);
     this.magnifier = new Loupe();
     this.desk = new Desk(this);
+    this.ui.localizeControls = bindControls(document);
+    this.ui.localizeControls();
     this.shelf.onSelect = (e) => this.onSelect(e);
     this.setTheme(null, true);
     this.ui.setSortLabel(this.arrangeLabel());
@@ -501,7 +504,7 @@ class App {
   arrangeLabel() {
     const g = GROUPS.find((x) => x.key === this.group) || GROUPS[0];
     const o = ORDERS.find((x) => x.key === this.sort) || ORDERS[0];
-    return `${g.title} · ${o.short}${this.reverse ? ' ↓' : ''}`;
+    return `${tr(g.title)} · ${tr(o.short)}${this.reverse ? ' ↓' : ''}`;
   }
 
   /** Change how the books stand: { group, order, reverse, plank }. The books glide to their new places. */
@@ -703,7 +706,7 @@ class App {
 
   // ---------------------------------------------------------------- your shelves
   createShelf(name) {
-    const s = { id: newShelfId(), name: (name || '').trim().slice(0, 40) || 'New shelf' };
+    const s = { id: newShelfId(), name: (name || '').trim().slice(0, 40) || tr('New shelf') };
     this.shelves.push(s);
     saveShelves(this.shelves);
     this.relayout(null, true);
@@ -975,12 +978,12 @@ class App {
 
   async exportBook(meta) {
     try {
-      this.ui.toast('Exporting…', 6000);
+      this.ui.toast(tr('Exporting…'), 6000);
       const { blob, name, count } = await exportAnnotated(meta);
-      if (await this.giveFile(new File([blob], name, { type: 'application/pdf' }), meta.title)) this.ui.toast(count ? `Exported with ${count} mark${count === 1 ? '' : 's'}` : 'Exported');
+      if (await this.giveFile(new File([blob], name, { type: 'application/pdf' }), meta.title)) this.ui.toast(count ? zh ? `已导出，包含 ${count} 处标注` : `Exported with ${count} mark${count === 1 ? '' : 's'}` : tr('Exported'));
     } catch (err) {
       console.error(err);
-      this.ui.toast('Export failed: ' + (err.message || err));
+      this.ui.toast(tr('Export failed: ') + (err.message || err));
     }
   }
 
@@ -1013,12 +1016,12 @@ class App {
     this.backing = true;
     try {
       this.saveNow();
-      const file = await makeBackup(this.metas, (i, n, title) => this.ui.toast(title || 'Backup', 60000, (i + 0.5) / n));
+      const file = await makeBackup(this.metas, (i, n, title) => this.ui.toast(title || tr('Backup'), 60000, (i + 0.5) / n));
       this.ui.hideToast();
-      if (await this.giveFile(file, 'Folio')) this.ui.toast(`${this.metas.length} ${this.metas.length === 1 ? 'book' : 'books'} saved`, 3000);
+      if (await this.giveFile(file, 'Folio')) this.ui.toast(zh ? `已备份 ${this.metas.length} 本书` : `${this.metas.length} ${this.metas.length === 1 ? 'book' : 'books'} saved`, 3000);
     } catch (err) {
       console.error('backup', err);
-      this.ui.toast('The backup failed: ' + (err.message || err), 7000);
+      this.ui.toast(tr('The backup failed: ') + (err.message || err), 7000);
     } finally {
       this.backing = false;
     }
@@ -1028,7 +1031,7 @@ class App {
   bringBack(file) {
     return this.queueImport(1, async () => {
       const back = await openBackup(file);
-      if (!back) return this.ui.toast('That is not a Folio backup', 5000);
+      if (!back) return this.ui.toast(tr('That is not a Folio backup'), 5000);
       this.saveNow();
       const res = await restoreBackup(back, this.metas, (i, n, title) => this.ui.toast(title, 60000, (i + 0.5) / n));
       if (res.settings) {
@@ -1036,10 +1039,10 @@ class App {
         return;
       }
       this.shelves = loadShelves();
-      const parts = [`${res.added.length} added`];
-      if (res.joined) parts.push(`${res.joined} already here`);
-      if (res.lost.length) parts.push(`missing: ${res.lost.slice(0, 2).join(', ')}${res.lost.length > 2 ? ` and ${res.lost.length - 2} more` : ''}`);
-      this.ui.toast(parts.join(', '), res.lost.length ? 9000 : 3000);
+      const parts = [zh ? `已添加 ${res.added.length} 本书` : `${res.added.length} added`];
+      if (res.joined) parts.push(zh ? `已有 ${res.joined} 本书` : `${res.joined} already here`);
+      if (res.lost.length) parts.push(zh ? `缺少 ${res.lost.length} 个文件，含 ${res.lost.slice(0,2).join('、')}` : `missing: ${res.lost.slice(0, 2).join(', ')}${res.lost.length > 2 ? ` and ${res.lost.length - 2} more` : ''}`);
+      this.ui.toast(parts.join(zh ? '，' : ', '), res.lost.length ? 9000 : 3000);
       if (this.reader.isOpen) {
         this.metas = await store.listBooks().then((all) => all.map((m) => this.metas.find((x) => x.id === m.id) || m)); // (the open book stays the same object)
         this.libraryDirty = true;
@@ -1073,13 +1076,13 @@ class App {
   async takeFolder(files, pathOf) {
     let groups = folderShelves(files, pathOf);
     if (!groups.length) {
-      this.ui.toast('No books in that folder', 2600);
+      this.ui.toast(tr('No books in that folder'), 2600);
       return;
     }
     // without folder paths (an older iPad) the files still make one new shelf; loose files dropped beside
     // folders are added the ordinary way
     const loose = groups.find((g) => !g.name);
-    if (loose && groups.length === 1) loose.name = 'New shelf';
+    if (loose && groups.length === 1) loose.name = tr('New shelf');
     else if (loose) groups = groups.filter((g) => g !== loose);
     const total = groups.reduce((n, g) => n + g.files.length, 0);
     const reading = this.reader.isOpen;
@@ -1093,7 +1096,7 @@ class App {
         this.ui.setSortLabel(this.arrangeLabel());
       }
       for (const g of groups) {
-        const name = g.name.trim().slice(0, 40) || 'New shelf';
+        const name = g.name.trim().slice(0, 40) || tr('New shelf');
         let s = this.shelves.find((x) => x.name.toLowerCase() === name.toLowerCase());
         if (!s) {
           s = { id: newShelfId(), name };
@@ -1145,8 +1148,8 @@ class App {
       if (report.added || report.moved) {
         const n = report.added + report.moved;
         const secs = new Set(this.metas.filter((m) => report.shelves.some((x) => x.id === m.shelf) && m.section).map((m) => m.shelf + '|' + m.section)).size;
-        said.push(`${n} added to ${shelfNames}${secs ? ` in ${secs} section${secs === 1 ? '' : 's'}` : ''}`);
-      } else said.push(`Nothing new for ${shelfNames}`);
+        said.push(zh ? `已将 ${n} 本书加入${shelfNames}${secs ? `，共 ${secs} 个分区` : ''}` : `${n} added to ${shelfNames}${secs ? ` in ${secs} section${secs === 1 ? '' : 's'}` : ''}`);
+      } else said.push(zh ? `${shelfNames}没有新书` : `Nothing new for ${shelfNames}`);
       this.importDone({ skipped: report.skipped, failed: report.failed, said }, 4200);
       clearTimeout(this.importT);
       this.importT = 0;
@@ -1188,11 +1191,11 @@ class App {
     if (this.importing > 1) return;
     this.imported = null;
     const parts = t.said;
-    if (t.added) parts.push(`${t.added} added`);
-    if (t.skipped) parts.push(`${t.skipped} already here`);
+    if (t.added) parts.push(zh ? `已添加 ${t.added} 本书` : `${t.added} added`);
+    if (t.skipped) parts.push(zh ? `已跳过 ${t.skipped} 本已有书籍` : `${t.skipped} already here`);
     const n = t.failed.length;
-    if (n) parts.push(`can’t read ${t.failed.slice(0, 2).join(', ')}${n > 2 ? ` and ${n - 2} more` : ''}`);
-    const msg = parts.join(', ') || 'Nothing new';
+    if (n) parts.push(zh ? `有 ${n} 个文件无法读取，包括 ${t.failed.slice(0,2).join('、')}` : `can’t read ${t.failed.slice(0, 2).join(', ')}${n > 2 ? ` and ${n - 2} more` : ''}`);
+    const msg = parts.join(zh ? '，' : ', ') || tr('Nothing new');
     this.ui.toast(msg[0].toUpperCase() + msg.slice(1), n ? 9000 : ms);
   }
 
@@ -1201,11 +1204,11 @@ class App {
    * are still to be done.
    */
   queueImport(count, job) {
-    if (this.importing) this.ui.toast(`${count} more to come`, 1600);
+    if (this.importing) this.ui.toast(zh ? `另有 ${count} 个文件等待导入` : `${count} more to come`, 1600);
     this.importing = (this.importing || 0) + 1;
     this.imports = (this.imports || Promise.resolve()).then(job).catch((err) => {
       console.error('import', err);
-      this.ui.toast('Import failed: ' + (err.message || err), 6000);
+      this.ui.toast(tr('Import failed: ') + (err.message || err), 6000);
     }).finally(() => this.importing--);
     return this.imports;
   }
@@ -1719,7 +1722,7 @@ const app = new App();
 window.folio = app;
 app.init().catch((err) => {
   console.error(err);
-  document.body.insertAdjacentHTML('beforeend', `<p style="position:fixed;left:16px;bottom:60px;font:12px monospace">Could not start: ${String(err.message || err)}</p>`);
+  document.body.insertAdjacentHTML('beforeend', `<p style="position:fixed;left:16px;bottom:60px;font:12px monospace">${zh ? '启动失败，' : 'Could not start: '}${String(err.message || err)}</p>`);
 });
 
 // Offline support. Service workers need a secure context (https:// or localhost); add ?dev to the URL

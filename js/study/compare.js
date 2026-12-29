@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 import { openPdf } from '../pdfdoc.js';
 import { getFile } from '../store.js';
 import { ICON } from '../icons.js';
@@ -51,21 +52,29 @@ export class Companion {
 
   get active() { return !!this.meta || !!this.url }
 
+  localize() {
+    $('ref-link').textContent = this.linked ? tr('Linked') : tr('Link');
+    if (!this.url) return;
+    const host = new URL(this.url).host;
+    this.el.setAttribute('aria-label', tr('Web preview'));
+    $('web-out').textContent = host + ' · ' + tr('Open externally ↗');
+    const frame = $('web-frame').querySelector('iframe');
+    if (frame) frame.title = tr('Preview of ') + host;
+  }
+
   web(url) {
     this.url = url;
     this.el.hidden = $('divider').hidden = $('web-page').hidden = false;
-    this.el.setAttribute('aria-label','Web preview');
     this.el.classList.add('web');
     const a = $('web-out');
     a.href = url;
-    a.textContent = new URL(url).host+' · Open externally ↗';
     a.title = url;
     const frame = document.createElement('iframe');
-    frame.title = 'Preview of '+new URL(url).host;
     frame.referrerPolicy = 'no-referrer';
     frame.setAttribute('sandbox','allow-scripts');
     frame.src = url;
     $('web-frame').replaceChildren(frame);
+    this.localize();
     this.desk.ui.setChrome(false);
     this.desk.app.resize();
   }
@@ -76,7 +85,7 @@ export class Companion {
     $('web-out').removeAttribute('href');
     $('web-page').hidden = true;
     this.el.classList.remove('web');
-    this.el.setAttribute('aria-label','Reference book');
+    this.el.setAttribute('aria-label',tr('Reference book'));
     if (!this.meta) {
       this.el.hidden = $('divider').hidden = true;
       delete document.body.dataset.compare;
@@ -87,10 +96,10 @@ export class Companion {
   choose() {
     const {ui,app,r} = this.desk;
     const list = app.sortedMetas().filter(m=>m.id !== r.meta.id);
-    const body = ui.openPanel('compare','Read side by side',
-      `<p class="quiet">${list.length ? 'Choose a reference. Drag the divider to resize both pages.' : 'Add another book to your shelf to compare it here.'}</p>
+    const body = ui.openPanel('compare',tr('Read side by side'),
+      `<p class="quiet">${list.length ? tr('Choose a reference. Drag the divider to resize both pages.') : tr('Add another book to your shelf to compare it here.')}</p>
       <ul class="rows">${list.map((m,i)=>`<li><button data-refbook="${i}"><i class="book-strip" style="background:${/^#[\da-f]{6}$/i.test(m.look.cloth) ? m.look.cloth : '#574436'}"></i><span class="w">${esc(m.title)}<small>${esc(m.author)}</small></span>${ICON.right}</button></li>`).join('')}</ul>
-      ${this.meta ? '<button class="btn" id="end-compare">Close reference</button>' : ''}`);
+      ${this.meta ? `<button class="btn" id="end-compare">${tr("Close reference")}</button>` : ''}`);
     for (const b of body.querySelectorAll('[data-refbook]')) b.onclick = ()=>this.open(list[+b.dataset.refbook]);
     if (this.meta) $('end-compare').onclick = ()=>{ui.closePanel();this.close()};
   }
@@ -105,7 +114,7 @@ export class Companion {
     $('ref-name').textContent = meta.title;
     $('ref-num').max = meta.pages;
     $('ref-total').textContent = '/ '+meta.pages;
-    $('ref-state').textContent = 'Opening…';
+    $('ref-state').textContent = tr('Opening…');
     this.sync(false);
     this.desk.app.resize();
     try {
@@ -116,7 +125,7 @@ export class Companion {
       this.doc = doc;
       this.show(meta.referencePage || pageOf(fromOf(meta),meta.pages,meta.spread||0));
     } catch {
-      if (token === this.token) $('ref-state').textContent = 'Could not open this book';
+      if (token === this.token) $('ref-state').textContent = tr('Could not open this book');
     }
   }
 
@@ -152,7 +161,7 @@ export class Companion {
     this.linked = on;
     this.origin = [this.desk.here(),this.page || 1];
     $('ref-link').setAttribute('aria-pressed',String(on));
-    $('ref-link').textContent = on ? 'Linked' : 'Link';
+    $('ref-link').textContent = on ? tr('Linked') : tr('Link');
   }
   follow(page) {
     if (this.linked && !this.driving) {
@@ -236,7 +245,7 @@ export class Companion {
     } catch {
       if (id === this.request) {
         this.request = null;
-        $('ref-state').textContent = 'Could not display this page';
+        $('ref-state').textContent = tr('Could not display this page');
       }
     }
   }

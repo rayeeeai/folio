@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 import { $ } from '../ui-common.js';
 import { readingText } from './flow.js';
 import { boxes } from '../text.js';
@@ -115,11 +116,11 @@ export class PageLayer {
       const dest = typeof link.dest === 'string' ? await doc.getDestination(link.dest) : link.dest;
       const index = typeof dest[0] === 'number' ? dest[0] : await doc.getPageIndex(dest[0]);
       if (doc === r.text.doc && Number.isInteger(index) && index>=0 && index<r.meta.pages) r.goToPage(index+1);
-    } catch { ui.toast('Page unavailable') }
+    } catch { ui.toast(tr('Page unavailable')) }
   }
   link(link) {
     const el = document.createElement('button');
-    const label = link.url || 'Jump to the referenced page';
+    const label = link.url || tr('Jump to the referenced page');
     el.setAttribute('aria-label',label);
     el.onclick = ()=>this.visit(link);
     const hint = ()=>{

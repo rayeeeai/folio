@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // Books made here: a text or an EPUB, set as a book by the typesetter (js/type, at work in worker.js) and from then on a PDF
 // like any other. What it was made from is kept, so it can be set again in another way: your place, the bookmarks and what is
 // highlighted go with the words, and what you wrote by hand with the line it stands beside.
@@ -36,7 +37,7 @@ function ask(msg, step = null) {
       if (!waiting.size) rest = setTimeout(quit, 90000);
     };
     worker.onerror = (e) => {
-      const err = new Error(e.message || 'the typesetter could not start');
+      const err = new Error(e.message || tr('the typesetter could not start'));
       for (const w of waiting.values()) w.reject(err);
       waiting.clear();
       quit();
@@ -240,7 +241,7 @@ export const setAlike = (a, b) => a.pages === b.pages && a.text.style === b.text
  */
 export async function resetBook(meta, choice, { ready = null, step = null } = {}) {
   const old = await store.getMade(meta.id);
-  if (!old || !old.src) throw new Error('What this book was made from is missing');
+  if (!old || !old.src) throw new Error(tr('What this book was made from is missing'));
   const made = await typeset({ key: meta.fingerprint, file: async () => ({ name: old.srcName, bytes: await old.src.arrayBuffer() }), choice }, step);
   let marks = null;
   if (ready) ({ meta, marks } = ready());

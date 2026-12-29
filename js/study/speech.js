@@ -1,3 +1,4 @@
+import { tr, zh } from '../i18n.js';
 // No network fallback. Only use voices reported by the browser as local.
 export function chooseVoice(voices,uri,text,lang='') {
   const local=voices.filter(v=>v.localService);
@@ -42,8 +43,8 @@ export class Narrator {
   toggle() {
     const g=this.g;
     if (this.running) return this.stop();
-    if (!this.Utterance || !this.engine) return this.stop('Read aloud is unavailable in this browser');
-    if (!this.voices().length) return this.stop('No local voice available. Install a system voice and try again.');
+    if (!this.Utterance || !this.engine) return this.stop(tr('Read aloud is unavailable in this browser'));
+    if (!this.voices().length) return this.stop(tr('No local voice available. Install a system voice and try again.'));
     if (!g.mode) g.set('sentence');
     if (!g.enabled) return;
     g.play(false);
@@ -56,9 +57,9 @@ export class Narrator {
     if (!this.running) return;
     const g=this.g;
     if (g.loading) return;
-    if (!g.value) return this.stop('No readable text here. Choose a line to continue.');
+    if (!g.value) return this.stop(tr('No readable text here. Choose a line to continue.'));
     const voice=chooseVoice(this.voices(),g.prefs.voice,g.value,g.r.meta.text?.lang);
-    if (!voice) return this.stop('Choose a local voice for this language in Reading tools');
+    if (!voice) return this.stop(tr('Choose a local voice for this language in Reading tools'));
     const utter=this.utterance=new this.Utterance(g.value);
     utter.voice=voice;
     utter.lang=voice.lang;
@@ -80,9 +81,9 @@ export class Narrator {
       },65);
     };
     utter.onerror=()=>{
-      if (this.utterance===utter) this.stop('Could not read this line. Try a different local voice.');
+      if (this.utterance===utter) this.stop(tr('Could not read this line. Try a different local voice.'));
     };
     try { this.engine.speak(utter) }
-    catch { this.stop('Speech could not start in this browser') }
+    catch { this.stop(tr('Speech could not start in this browser')) }
   }
 }

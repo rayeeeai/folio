@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // Import PDFs into the library (texts and EPUBs too, made into books first: textbook.js) and export them back out with
 // annotations flattened in.
 
@@ -262,7 +263,7 @@ function boxToPdf(u, v, page, boxAspect) {
 export async function exportAnnotated(meta) {
   const { PDFDocument, PDFName, ReadingDirection, rgb, BlendMode } = await import('../vendor/pdf-lib/pdf-lib.esm.min.js');
   const blob = await store.getFile(meta.id);
-  if (!blob) throw new Error('The PDF file is missing.');
+  if (!blob) throw new Error(tr('The PDF file is missing.'));
   const bytes = await blob.arrayBuffer();
   const marks = await store.getMarks(meta.id);
   const d = bookDims(meta.pages, meta.aspect);

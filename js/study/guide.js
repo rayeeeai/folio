@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 import { boxes, letterAt } from '../text.js';
 import { clamp } from '../anim.js';
 import { $ } from '../ui-common.js';
@@ -114,9 +115,7 @@ export class Guide {
     this.ranges = u?.rows ? u.rows.flatMap(l=>boxes(t,l.a,l.b)) : u ? boxes(t,u.a,u.b) : [];
     const line = u && boxes(t,u.a,u.b)[0];
     this.value = u ? t.str.slice(u.a,u.b).replace(/\n/g,' ') : '';
-    const label = this.loading ? 'Locating…' : u ? modes[this.mode] : 'Manual ruler';
-    $('guide-label').textContent = label;
-    $('guide-label').title = u ? 'Reading tools' : 'No text layer here. Drag the ruler or step by hand.';
+    this.label();
     this.strip.textContent = this.value;
     this.desk.layer.strip();
     $('guide-live').textContent = this.value;
@@ -128,22 +127,38 @@ export class Guide {
     if (line && this.r.zoomed && this.mode !== 'fixed') this.r.lookAt(this.page,(line.x0+line.x1)/2,middle(line));
   }
 
+  label() {
+    const u = this.list[this.index];
+    $('guide-label').textContent = this.loading ? tr('Locating…') : u ? tr(modes[this.mode]) : tr('Manual ruler');
+    $('guide-label').title = u ? tr('Reading tools') : tr('No text layer here. Drag the ruler or step by hand.');
+  }
+
+  localize() {
+    if (this.mode) this.label();
+    this.updateSpeech();
+    this.updatePlay();
+  }
+
   updateSpeech() {
     const b=$('guide-speak'), on=this.speech.running;
     b.setAttribute('aria-pressed',String(on));
-    b.setAttribute('aria-label',on?'Stop reading':'Read aloud');
-    b.title=on?'Stop reading (V)':'Read aloud (V)';
+    b.setAttribute('aria-label',on?tr('Stop reading'):tr('Read aloud'));
+    b.title=on?tr('Stop reading (V)'):tr('Read aloud (V)');
     $('guide-live').setAttribute('aria-live',on?'off':'polite');
   }
 
   play(on) {
     if (this.speech.running) this.speech.stop();
     this.auto = on;
-    const b = $('guide-auto');
-    b.setAttribute('aria-label',on ? 'Pause' : 'Auto advance');
-    b.setAttribute('aria-pressed',String(on));
-    b.title = on ? 'Pause' : 'Auto advance';
+    this.updatePlay();
     this.schedule();
+  }
+  updatePlay() {
+    const on = !!this.auto;
+    const b = $('guide-auto');
+    b.setAttribute('aria-label',on ? tr('Pause') : tr('Auto advance'));
+    b.setAttribute('aria-pressed',String(on));
+    b.title = on ? tr('Pause') : tr('Auto advance');
   }
   schedule() {
     clearTimeout(this.timer);
@@ -172,7 +187,7 @@ export class Guide {
     const page = this.page + by;
     if (page < (r.d.from > 1 ? 2 : 1) || page > r.meta.pages) {
       this.play(false);
-      this.desk.ui.toast(dir > 0 ? 'End of book' : 'Start of book');
+      this.desk.ui.toast(dir > 0 ? tr('End of book') : tr('Start of book'));
       return false;
     }
     this.nextPage = dir;

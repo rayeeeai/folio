@@ -1,3 +1,4 @@
+import { tr, zh } from './i18n.js';
 // The interface over the room: the bar, the tray under an open book, what opens from them, and messages. Its parts: light and room (ui-room.js), arranging and adding (ui-shelf.js), the tools (ui-ink.js), the
 // panel with every book, one book, a shelf or the settings (ui-panel.js), an open book's search, contents and notes
 // (ui-book.js), how a book made from a text is set (ui-type.js). Its pictures: ui-pictures.js.
@@ -31,6 +32,20 @@ export class UI {
     this.initInk();
     this.initPanel();
     this.initBook();
+  }
+
+  refreshLanguage() {
+    const { desk, lighting, reader, group } = this.app;
+    this.localizeControls();
+    this.syncName();
+    this.syncLight(lighting);
+    this.inkTools();
+    this.setSortLabel(this.app.arrangeLabel());
+    if (['shelves', 'status', 'author'].includes(group)) {
+      if (reader.isOpen) this.app.libraryDirty = true;
+      else this.app.arrange(this.app.currentMeta()?.id);
+    }
+    desk.localize();
   }
 
   bind() {
@@ -170,8 +185,8 @@ export class UI {
     $('bar-name').hidden = !name;
     this.syncFinder();
     $('type-btn').hidden = !(m && m.text);
-    nameIt($('now-btn'), this.reading ? 'Contents and notes' : 'All books');
-    nameIt($('find-btn'), this.reading ? 'Search in this book' : 'Search your books');
+    nameIt($('now-btn'), this.reading ? tr('Contents and notes') : tr('All books'));
+    nameIt($('find-btn'), this.reading ? tr('Search in this book') : tr('Search your books'));
   }
 
   setCount(n) {
@@ -265,7 +280,7 @@ export class UI {
     b.hidden = page == null;
     if (page == null) return;
     b.innerHTML = `${ICON.open}<span>${page}</span>`;
-    nameIt(b, `Back to page ${page}, where you were reading`);
+    nameIt(b, zh ? `返回之前阅读的第 ${page} 页` : `Back to page ${page}, where you were reading`);
   }
 
   setMagnifier(on) {
@@ -301,7 +316,7 @@ export class UI {
   showFlagTip(flag, go) {
     const t = $('flag-tip');
     t.innerHTML = `${flag.name ? `${esc(flag.name)}<span class="n">${esc(flag.label)}</span>` : esc(flag.label)}${ICON.right}`;
-    nameIt(t, `Go to page ${flag.label}`);
+    nameIt(t, zh ? `跳到第 ${flag.label} 页` : `Go to page ${flag.label}`);
     this.flagTipGo = go;
     t.hidden = false;
     t.classList.remove('on');
@@ -347,7 +362,7 @@ export class UI {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn';
-    b.textContent = 'Save';
+    b.textContent = tr('Save');
     t.append(b);
     t.classList.add('offer');
     return new Promise((done) => {
@@ -363,7 +378,7 @@ export class UI {
   }
 
   nudge(which) {
-    this.toast(which === 'end' ? 'The end' : 'Front cover', 1400);
+    this.toast(which === 'end' ? tr('The end') : tr('Front cover'), 1400);
   }
 }
 

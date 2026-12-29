@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 import { ICON } from '../icons.js';
 import { $, esc } from '../ui-common.js';
 import { clamp } from '../anim.js';
@@ -30,7 +31,7 @@ export class Stickies {
     $('note-bin').onclick = () => {
       if (this.current.body.trim() && !this.confirming) {
         this.confirming = true;
-        $('note-bin').textContent = 'Delete?';
+        $('note-bin').textContent = tr('Delete?');
         return;
       }
       this.current.body = '';
@@ -202,7 +203,7 @@ export class Stickies {
       const b = this.layer.children[i];
       b.style.setProperty('--paper',colors[n.color]);
       b.title = n.body.slice(0,80);
-      b.setAttribute('aria-label',labels[n.color]+': '+b.title);
+      b.setAttribute('aria-label',tr(labels[n.color])+': '+b.title);
       if (!n.folded) return this.pin(b,n);
       const point = this.r.pagePx(n.page,right,n.y);
       if (!point) return;

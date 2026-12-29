@@ -1,3 +1,4 @@
+import { tr, zh, language } from '../i18n.js';
 import { $, fill, slider, esc } from '../ui-common.js';
 import { ICON } from '../icons.js';
 import { putBook } from '../store.js';
@@ -19,7 +20,7 @@ function save(key,value) {
 }
 const toggle = (key,name,on) => `<div class="line"><span>${name}</span><button type="button" class="switch" role="switch" aria-checked="${!!on}" aria-label="${name}" data-option="${key}"></button></div>`;
 const action = (key,name,icon) => `<button class="desk-action" data-action="${key}">${ICON[icon]}${name}${ICON.right}</button>`;
-const min = value => value ? Math.max(1,Math.round(value/60))+' min' : '0 min';
+const min = value => (value ? Math.max(1,Math.round(value/60)) : 0) + (zh ? ' 分钟' : ' min');
 
 export class Desk {
   constructor(app) {
@@ -68,7 +69,7 @@ export class Desk {
       this.savePrefs();
       this.guide.schedule();
       this.invalidate();
-      $(k+'-label').textContent = e.target.value + (k==='rate'?' / min':'%');
+      $(k+'-label').textContent = e.target.value + (k==='rate'?(zh ? ' / 分钟' : ' / min'):'%');
     });
     const activity = ()=>{ this.activeUntil = Date.now()+120000 };
     for (const type of ['pointerdown','keydown','wheel']) document.addEventListener(type,activity,{passive:true});
@@ -104,7 +105,7 @@ export class Desk {
   }
   save(meta = this.r.meta) {
     if (!meta) return;
-    putBook(meta).catch(()=>this.ui.toast('Could not save reading changes',4000));
+    putBook(meta).catch(()=>this.ui.toast(tr('Could not save reading changes'),4000));
   }
   saveSoon() {
     clearTimeout(this.saveTimer);
@@ -225,6 +226,13 @@ export class Desk {
     this.elapsed = 0;
   }
 
+  localize() {
+    this.guide.localize();
+    this.compare.localize();
+    this.layer.refresh();
+    if (this.open && this.progress) this.progressLabel();
+  }
+
   updateProgress() {
     const m = this.r.meta;
     if (!m) return;
@@ -234,11 +242,17 @@ export class Desk {
     const frac = guide.mode && guide.page === page && guide.list.length ? (guide.index+1)/guide.list.length : saved ?? 1;
     const pace = m.pace || 75;
     this.progress = progress(m,page,frac,pace);
-    const {percent,total,chapter} = this.progress;
+    const {percent} = this.progress;
     if (!this.r.finger && !guide.loading && page) m.readProgress = {page,percent,pages:m.pages};
-    $('read-progress').textContent = `${percent}%  ·  ${chapter ?? total} min ${chapter == null?'left':'in chapter'}`;
-    $('read-progress').title = 'Estimated time remaining';
+    this.progressLabel();
     if (this.ui.panelMode === 'study') this.statsPanel();
+  }
+  progressLabel() {
+    const {percent,total,chapter} = this.progress;
+    $('read-progress').textContent = zh
+      ? `${percent}%  ·  ${chapter == null ? '全书' : '本章'}剩余 ${chapter ?? total} 分钟`
+      : `${percent}%  ·  ${chapter ?? total} min ${chapter == null?'left':'in chapter'}`;
+    $('read-progress').title = tr('Estimated time remaining');
   }
 
   statsPanel() {
@@ -248,13 +262,13 @@ export class Desk {
     for (let i=6; i>=0; i--) {
       const d = new Date();
       d.setDate(d.getDate()-i);
-      days.push({ name:d.toLocaleDateString('en',{weekday:'short'}), seconds:this.stats[dayKey(d)] || 0 });
+      days.push({ name:d.toLocaleDateString(language,{weekday:'short'}), seconds:this.stats[dayKey(d)] || 0 });
     }
     const max = Math.max(60,...days.map(d=>d.seconds));
     const p = this.progress;
-    box.innerHTML = `${this.open && p ? `<div class="line"><b>${p.percent}% read</b><small>~${p.total} min left in book</small></div>
-      <div class="meter"><i style="width:${p.percent}%"></i></div><div class="line quiet">${p.chapter!=null?'~'+p.chapter+' min left in chapter':''}<span>${min((this.r.meta.readSeconds||0)+this.elapsed)} in this book</span></div>` : ''}
-      <div class="line"><b>${min(days[6].seconds)} today</b><small>${min(days.reduce((s,d)=>s+d.seconds,0))} in 7 days</small></div>
+    box.innerHTML = `${this.open && p ? `<div class="line"><b>${zh ? `已读 ${p.percent}%` : `${p.percent}% read`}</b><small>${zh ? `全书还需约 ${p.total} 分钟` : `~${p.total} min left in book`}</small></div>
+      <div class="meter"><i style="width:${p.percent}%"></i></div><div class="line quiet">${p.chapter==null ? '' : zh ? `本章还需约 ${p.chapter} 分钟` : `~${p.chapter} min left in chapter`}<span>${min((this.r.meta.readSeconds||0)+this.elapsed)}${zh ? '（本书）' : ' in this book'}</span></div>` : ''}
+      <div class="line"><b>${min(days[6].seconds)}${zh ? '（今天）' : ' today'}</b><small>${min(days.reduce((s,d)=>s+d.seconds,0))}${zh ? '（近七天）' : ' in 7 days'}</small></div>
       <div class="week">${days.map(d=>`<div title="${d.name} · ${min(d.seconds)}"><i style="height:${2+34*d.seconds/max}px"></i>${d.name}</div>`).join('')}</div>`;
   }
 
@@ -344,55 +358,55 @@ export class Desk {
     const wasSpeaking=speech.running;
     if (wasSpeaking) speech.stop();
     const prefs = this.prefs;
-    const range = (k,name,min,max,step) => `<div class="line"><span>${name}</span><span class="quiet" id="${k}-label">${prefs[k]}${k==='rate'?' / min':'%'}</span></div>
+    const range = (k,name,min,max,step) => `<div class="line"><span>${name}</span><span class="quiet" id="${k}-label">${prefs[k]}${k==='rate'?(zh ? ' / 分钟' : ' / min'):'%'}</span></div>
       ${slider({k,min,max,step,value:prefs[k],name})}`;
     const flag = this.open && this.r.flags.find(f=>f.spread===this.r.s);
     const spread = this.open && this.r.spreadPages();
-    const body = this.ui.openPanel('study','Reading tools',`<div class="study-tools">
+    const body = this.ui.openPanel('study',tr('Reading tools'),`<div class="study-tools">
       <section class="info-settings">
-        ${toggle('info','Info Highlight',prefs.info)}
-        <div class="ink-choices" role="group" aria-label="Highlight style">
-          <button data-style-ink="marker"><i><mark>Read</mark></i>Marker</button>
-          <button data-style-ink="contrast"><i><span>Re</span>ad</i>Contrast</button>
-          <button data-style-ink="starts"><i><b>Re</b>ad</i>Word starts</button>
+        ${toggle('info',tr('Info Highlight'),prefs.info)}
+        <div class="ink-choices" role="group" aria-label="${tr("Highlight style")}">
+          <button data-style-ink="marker"><i><mark>${zh?'阅读':'Read'}</mark></i>${tr("Marker")}</button>
+          <button data-style-ink="contrast"><i><span>${zh?'阅读':'Re'}</span>${zh?'时':'ad'}</i>${tr("Contrast")}</button>
+          <button data-style-ink="starts"><i><b>${zh?'阅读':'Re'}</b>${zh?'者':'ad'}</i>${tr("Word starts")}</button>
         </div>
         <p class="quiet" id="ink-help"></p>
-        <details><summary class="quiet">Words, numbers and custom terms</summary>
-        ${toggle('keywords','Key terms',prefs.keywords)}
-        ${toggle('figures','Numbers and dates',prefs.figures)}
-        ${toggle('dense','More keywords',prefs.dense)}
-        ${this.open ? `<label for="focus-terms">Terms in this book</label>
-        <input id="focus-terms" type="text" autocomplete="off" maxlength="500" placeholder="e.g. ocean, 潮汐" value="${esc(this.r.meta.focusTerms||'')}">
-        <p class="quiet">Separate terms with commas. Press I to toggle while reading.</p>` : '<p class="quiet">Open a book to add your own terms. Press I while reading to toggle.</p>'}</details>
+        <details><summary class="quiet">${tr("Words, numbers and custom terms")}</summary>
+        ${toggle('keywords',tr('Key terms'),prefs.keywords)}
+        ${toggle('figures',tr('Numbers and dates'),prefs.figures)}
+        ${toggle('dense',tr('More keywords'),prefs.dense)}
+        ${this.open ? `<label for="focus-terms">${tr("Terms in this book")}</label>
+        <input id="focus-terms" type="text" autocomplete="off" maxlength="500" placeholder="${tr("e.g. ocean, 潮汐")}" value="${esc(this.r.meta.focusTerms||'')}">
+        <p class="quiet">${tr("Separate terms with commas. Press I to toggle while reading.")}</p>` : `<p class="quiet">${tr("Open a book to add your own terms. Press I while reading to toggle.")}</p>`}</details>
       </section>
-      ${this.open ? `<section><h3>Focus</h3><div class="guide-types">
-      ${Object.entries(modes).map(([key,name])=>`<button data-mode="${key}" aria-pressed="${this.guide.mode===key}">${name}</button>`).join('')}
+      ${this.open ? `<section><h3>${tr("Focus")}</h3><div class="guide-types">
+      ${Object.entries(modes).map(([key,name])=>`<button data-mode="${key}" aria-pressed="${this.guide.mode===key}">${tr(name)}</button>`).join('')}
       </div><div class="line">
-        <button class="btn" data-action="off" ${!this.guide.mode?'disabled':''}>Off</button>
-        <div class="shade-options">${['Charcoal','Parchment','Pine'].map((name,i)=>`<button aria-label="${name}" title="${name}" data-tint="${i}" aria-pressed="${prefs.tint===i}"></button>`).join('')}</div></div>
-        ${toggle('fade','Fade surrounding text',prefs.fade)}
-        ${toggle('skipMargins','Skip headers, footers and notes',prefs.skipMargins)}
-        ${toggle('skipLabels','Skip diagram labels',prefs.skipLabels)}
-        ${range('shade','Mask opacity',10,100,5)}
-        ${range('rate','Auto advance · words or characters',80,600,10)}
-        <p class="quiet">Tap a line or drag to follow it. Use ↑ ↓ to step, Space to pause or play.</p>
+        <button class="btn" data-action="off" ${!this.guide.mode?'disabled':''}>${tr("Off")}</button>
+        <div class="shade-options">${[tr('Charcoal'),tr('Parchment'),tr('Pine')].map((name,i)=>`<button aria-label="${name}" title="${name}" data-tint="${i}" aria-pressed="${prefs.tint===i}"></button>`).join('')}</div></div>
+        ${toggle('fade',tr('Fade surrounding text'),prefs.fade)}
+        ${toggle('skipMargins',tr('Skip headers, footers and notes'),prefs.skipMargins)}
+        ${toggle('skipLabels',tr('Skip diagram labels'),prefs.skipLabels)}
+        ${range('shade',tr('Mask opacity'),10,100,5)}
+        ${range('rate',tr('Auto advance · words or characters'),80,600,10)}
+        <p class="quiet">${tr("Tap a line or drag to follow it. Use ↑ ↓ to step, Space to pause or play.")}</p>
       </section>
       ${this.open ? `<section class="speech-settings">
-        <button class="btn" data-action="speak">${wasSpeaking?'Read again':'Read aloud'} <small>V</small></button>
-        <details><summary class="quiet">Voice and speed</summary>
-          <select id="voice-choice" aria-label="Local voice"></select>
-          ${range('speechRate','Speech speed',60,180,10)}
-          <p class="quiet">Uses local voices only. Tap a line to replay it. Opening settings stops speech.</p>
+        <button class="btn" data-action="speak">${wasSpeaking?tr('Read again'):tr('Read aloud')} <small>V</small></button>
+        <details><summary class="quiet">${tr("Voice and speed")}</summary>
+          <select id="voice-choice" aria-label="${tr("Local voice")}"></select>
+          ${range('speechRate',tr('Speech speed'),60,180,10)}
+          <p class="quiet">${tr("Uses local voices only. Tap a line to replay it. Opening settings stops speech.")}</p>
         </details></section>` : ''}
-      ${flag ? `<section><h3>Bookmark position</h3>
-        <div class="flag-sides">${['Left page','Right page'].map((name,i)=>`<button data-side="${i}" aria-pressed="${flag.front===!!i}" ${(i?spread.right:spread.left) && (i || this.r.s>0)?'':'disabled'}>${name}</button>`).join('')}</div>
-        <div class="line"><span>Distance from spine</span><span id="bookmark-value">${Math.round(flag.u*100)}%</span></div>
-        ${slider({k:'bookmark',min:6,max:94,step:1,value:Math.round(flag.u*100),name:'Distance from spine'}).replace('<input ','<input id="bookmark-offset" ')}
-        <p class="quiet">Drag the red bookmark along the top of either page.</p></section>` : ''}
-      <section>${action('note','Add a sticky note','note')}${action('compare',this.compare.meta?'Change reference':'Read side by side','compare')}</section>` : ''}
-      <section>${toggle('calm','Low stimulation',Object.keys(switches).every(k=>prefs[k]))}
-        <details><summary class="quiet">Motion, light and paper</summary>${Object.entries(switches).map(([k,n])=>toggle(k,n,prefs[k])).join('')}</details>
-        ${toggle('rooms','Remember lighting per book',prefs.rooms)}</section>
+      ${flag ? `<section><h3>${tr("Bookmark position")}</h3>
+        <div class="flag-sides">${[tr('Left page'),tr('Right page')].map((name,i)=>`<button data-side="${i}" aria-pressed="${flag.front===!!i}" ${(i?spread.right:spread.left) && (i || this.r.s>0)?'':'disabled'}>${name}</button>`).join('')}</div>
+        <div class="line"><span>${tr("Distance from spine")}</span><span id="bookmark-value">${Math.round(flag.u*100)}%</span></div>
+        ${slider({k:'bookmark',min:6,max:94,step:1,value:Math.round(flag.u*100),name:tr('Distance from spine')}).replace('<input ','<input id="bookmark-offset" ')}
+        <p class="quiet">${tr("Drag the red bookmark along the top of either page.")}</p></section>` : ''}
+      <section>${action('note',tr('Add a sticky note'),'note')}${action('compare',this.compare.meta?tr('Change reference'):tr('Read side by side'),'compare')}</section>` : ''}
+      <section>${toggle('calm',tr('Low stimulation'),Object.keys(switches).every(k=>prefs[k]))}
+        <details><summary class="quiet">${tr("Motion, light and paper")}</summary>${Object.entries(switches).map(([k,n])=>toggle(k,tr(n),prefs[k])).join('')}</details>
+        ${toggle('rooms',tr('Remember lighting per book'),prefs.rooms)}</section>
       <section id="desk-stats"></section></div>`);
     this.statsPanel();
     this.inkStyle();
@@ -402,16 +416,16 @@ export class Desk {
     const select=$('voice-choice');
     if (!select) return;
     const voices=this.guide.speech.voices();
-    select.replaceChildren(new Option(voices.length?'Automatic · on device':'No local voices available',''),
+    select.replaceChildren(new Option(voices.length?tr('Automatic · on device'):tr('No local voices available'),''),
       ...voices.map(v=>new Option(v.name+' · '+v.lang,v.voiceURI)));
     if (voices.some(v=>v.voiceURI===this.prefs.voice)) select.value=this.prefs.voice;
   }
   inkStyle() {
     for (const b of $('panel-body').querySelectorAll('[data-style-ink]')) b.setAttribute('aria-pressed',String(b.dataset.styleInk===this.prefs.style));
     $('ink-help').textContent={
-      marker:'Color key terms, numbers and your own words.',
-      contrast:'Keep key phrases dark and soften surrounding words.',
-      starts:'Emphasize word beginnings. Short Chinese words stay together.'
+      marker:tr('Color key terms, numbers and your own words.'),
+      contrast:tr('Keep key phrases dark and soften surrounding words.'),
+      starts:tr('Emphasize word beginnings. Short Chinese words stay together.')
     }[this.prefs.style];
   }
   action(e) {
@@ -488,7 +502,7 @@ export class Desk {
       this.savePrefs();
       this.layer.strip();
       this.invalidate();
-      this.ui.toast(this.prefs.info ? 'Info Highlight on' : 'Info Highlight off',1300);
+      this.ui.toast(this.prefs.info ? tr('Info Highlight on') : tr('Info Highlight off'),1300);
     }
     else if (e.key === 'v') this.guide.speech.toggle();
     else if (e.key === 'f') this.guide.set(this.guide.mode ? null : this.prefs.mode);

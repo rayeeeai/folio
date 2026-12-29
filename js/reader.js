@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // The open book: how it opens and closes, its frame-by-frame life, flags, paper, tools and the bar. Turning leaves,
 // gestures, the fit on screen and the pages' images are in modules of their own, joined on at the end.
 import * as THREE from 'three';
@@ -197,7 +198,7 @@ export class Reader {
     app.shelf.openGapWidth = this.computeGapWidth();
 
     this.ink = new InkLayer(this.meta.id, d.Wp / d.Hp, (page) => this.onInkChanged(page), () => app.invalidate());
-    this.ink.onLost = () => app.ui.toast('No room left: your last marks could not be saved', 6000);
+    this.ink.onLost = () => app.ui.toast(tr('No room left: your last marks could not be saved'), 6000);
     this.ink.load().then(() => this.refreshAllLeafTextures());
     this.placeLightFrame();
     this.measureView();
@@ -211,7 +212,7 @@ export class Reader {
     });
     Promise.all([store.getMade(this.meta.id), known])
       .then(([record]) => {
-        if (!record?.blob) throw new Error('The PDF file for this book is missing.');
+        if (!record?.blob) throw new Error(tr('The PDF file for this book is missing.'));
         if (this.visit===visit) this.text.layout = record.map?.lines;
         return record.blob.arrayBuffer();
       })
@@ -237,7 +238,7 @@ export class Reader {
       })
       .catch((err) => {
         console.error(err);
-        app.ui.toast(err.message || 'Could not open this PDF.');
+        app.ui.toast(err.message || tr('Could not open this PDF.'));
       });
 
     this.meta.openedAt = Date.now();
@@ -923,7 +924,7 @@ export class Reader {
         this.finger = null;
         this.jumpLanded = null;
         this.syncFinger();
-        this.app.ui.toast('Reading on from here', 1800);
+        this.app.ui.toast(tr('Reading on from here'), 1800);
       }
     }
     this.side = this.sideOf(this.s, this.side);

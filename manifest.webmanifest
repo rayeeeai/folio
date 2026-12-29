@@ -1,7 +1,8 @@
 {
-  "name": "Folio — PDF library",
+  "name": "Folio 阅读器",
+  "lang": "zh-CN",
   "short_name": "Folio",
-  "description": "A 3D bookshelf and reader for your own PDFs, with highlighter and pen. Works offline; files never leave the device.",
+  "description": "可离线使用的立体书架与阅读器，支持专注阅读、朗读和手写标注。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

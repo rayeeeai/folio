@@ -1,3 +1,4 @@
+import { tr, zh } from './i18n.js';
 // Adding books, and how they stand: grouped, in which order, on which of your own shelves.
 import { ICON, nameIt } from './icons.js';
 import { GROUPS, ORDERS } from './arrange.js';
@@ -39,7 +40,7 @@ export class ShelfUI {
   }
 
   setSortLabel(label) {
-    nameIt($('sort-btn'), `Arrange the shelf: ${label.toLowerCase()}`);
+    nameIt($('sort-btn'), zh ? `整理书架 · ${label}` : `Arrange the shelf: ${label.toLowerCase()}`);
   }
 
   toggleArrangePop(force) {
@@ -55,7 +56,7 @@ export class ShelfUI {
     for (const b of $('ap-order').querySelectorAll('[data-order]')) {
       const on = b.dataset.order === app.sort;
       b.querySelector('svg').outerHTML = on && app.sort !== 'manual' ? ICON[app.reverse ? 'up' : 'down'] : ICON.check;
-      nameIt(b, on && app.sort !== 'manual' ? `${b.textContent}${app.reverse ? ', reversed' : ''}: tap to turn round` : b.textContent);
+      nameIt(b, on && app.sort !== 'manual' ? zh ? `${b.textContent}${app.reverse ? '（倒序）' : ''}，轻点反转顺序` : `${b.textContent}${app.reverse ? ', reversed' : ''}: tap to turn round` : b.textContent);
     }
     const box = $('ap-shelves');
     box.hidden = app.group !== 'shelves';
@@ -63,9 +64,9 @@ export class ShelfUI {
       box.innerHTML = `<ul class="rows" style="margin:0">${app.shelves
         .map(
           (s, i) => `<li class="line" style="gap:0"><button type="button" data-shelf="${esc(s.id)}"><span>${esc(s.name)}</span><span class="n">${app.metas.filter((m) => m.shelf === s.id).length}</span></button>
-            <button type="button" class="ib" style="width:42px" data-up="${esc(s.id)}" aria-label="${esc(s.name)}: up"${i ? '' : ' disabled'}>${ICON.up}</button><button type="button" class="ib" style="width:42px" data-down="${esc(s.id)}" aria-label="${esc(s.name)}: down"${i < app.shelves.length - 1 ? '' : ' disabled'}>${ICON.down}</button></li>`,
+            <button type="button" class="ib" style="width:42px" data-up="${esc(s.id)}" aria-label="${esc(s.name)}${zh ? '上移' : ': up'}"${i ? '' : ' disabled'}>${ICON.up}</button><button type="button" class="ib" style="width:42px" data-down="${esc(s.id)}" aria-label="${esc(s.name)}${zh ? '下移' : ': down'}"${i < app.shelves.length - 1 ? '' : ' disabled'}>${ICON.down}</button></li>`,
         )
-        .join('')}</ul><div class="card with"><input id="ap-new-shelf" placeholder="New shelf" aria-label="Name of a new shelf" autocomplete="off" enterkeyhint="done"><button type="button" class="ib" data-add aria-label="Make the shelf">${ICON.plus}</button></div>`;
+        .join('')}</ul><div class="card with"><input id="ap-new-shelf" placeholder="${tr("New shelf")}" aria-label="${tr("Name of a new shelf")}" autocomplete="off" enterkeyhint="done"><button type="button" class="ib" data-add aria-label="${tr("Make the shelf")}">${ICON.plus}</button></div>`;
       const add = () => {
         const f = $('ap-new-shelf');
         const name = f.value.trim();

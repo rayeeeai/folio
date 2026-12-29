@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Folio</title>
-<meta name="description" content="A personal library for PDF, EPUB and text: a 3D bookshelf and reader with highlighter, pen and pencil, fully offline.">
+<meta name="description" content="Folio 是可离线使用的个人书库，支持 PDF、EPUB 和文本阅读，提供立体书架、专注阅读、朗读与手写标注。">
 <meta name="theme-color" content="#e6e3db">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -52,7 +52,7 @@
       <button id="web-close" data-ref="close-web" aria-label="Close web page" data-i="close"></button>
     </div>
     <div id="web-frame"></div>
-    <small>Some websites block previews. Use Open externally if needed.</small>
+    <small data-message>Some websites block previews. Use Open externally if needed.</small>
   </div>
   <span id="ref-state" role="status"></span>
   <footer>
@@ -91,7 +91,7 @@
 
 <section id="empty" hidden>
   <button type="button" id="empty-add" data-i="plus" data-n="Add books"></button>
-  <button type="button" class="btn" id="empty-folder">Add a folder</button>
+  <button type="button" class="btn" id="empty-folder" data-message>Add a folder</button>
 </section>
 
 <nav id="tray" aria-label="Pages and tools" hidden>
@@ -118,14 +118,14 @@
 <button type="button" id="tray-mini" aria-label="Tools"></button>
 
 <div class="pop menu" id="add-menu" role="menu" hidden>
-  <button type="button" role="menuitem" id="add-files"><span data-i="file"></span>Files</button>
-  <button type="button" role="menuitem" id="add-folder-btn"><span data-i="folder"></span>A folder, as a shelf</button>
+  <button type="button" role="menuitem" id="add-files"><span data-i="file"></span><span data-message>Files</span></button>
+  <button type="button" role="menuitem" id="add-folder-btn"><span data-i="folder"></span><span data-message>A folder, as a shelf</span></button>
 </div>
 
 <div class="pop" id="arrange-pop" aria-label="Arrange the shelf" hidden>
   <div class="cols">
-    <div class="menu" id="ap-group" role="radiogroup" aria-label="Group"><h3>Group</h3></div>
-    <div class="menu" id="ap-order" role="radiogroup" aria-label="Order"><h3>Order</h3></div>
+    <div class="menu" id="ap-group" role="radiogroup" aria-label="Group"><h3 data-message>Group</h3></div>
+    <div class="menu" id="ap-order" role="radiogroup" aria-label="Order"><h3 data-message>Order</h3></div>
   </div>
   <div id="ap-shelves" hidden></div>
 </div>
@@ -143,7 +143,7 @@
 <div class="pop" id="goto" aria-label="Go to a page" hidden>
   <div class="goto-track"><input type="range" id="goto-range" min="1" max="2" value="1" aria-label="Page"><div id="goto-flags" aria-hidden="true"></div></div>
   <div class="goto-num"><input type="text" id="goto-num" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="Page"><span id="goto-of"></span></div>
-  <label class="goto-own"><span>Printed on this page</span><input type="text" id="goto-own" inputmode="numeric" enterkeyhint="done" autocomplete="off"></label>
+  <label class="goto-own"><span data-message>Printed on this page</span><input type="text" id="goto-own" inputmode="numeric" enterkeyhint="done" autocomplete="off"></label>
 </div>
 
 <div class="pop" id="picked" role="group" aria-label="These words" hidden>
