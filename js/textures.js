@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { hash01, rng, clamp } from './anim.js';
 import { defaultBinding } from './binding.js';
+import { bindPrint } from './cover-print.js';
 
 export const FONTS = {
   caps: '"Folio Caps", "Folio Serif", Georgia, serif',
@@ -202,9 +203,9 @@ export function standInPage(aspect = 0.7, { lines = true, tone = null } = {}) {
 }
 
 /** A PDF's own first page as a cover: as large as the board, cut off where it is too long or too wide. */
-export function coverPicture(image, aspect) {
+export function coverPicture(image, aspect, limit = 1024) {
   const { width: iw, height: ih } = image;
-  const W = Math.round(Math.min(1024, Math.max(512, Math.min(iw, ih * aspect))));
+  const W = Math.round(Math.min(limit, Math.max(512, Math.min(iw, ih * aspect))));
   const H = Math.round(W / aspect);
   const c = makeCanvas(W, H);
   const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -216,13 +217,14 @@ export function coverPicture(image, aspect) {
   return c;
 }
 
-/** A picture as a binding's artwork: printed on it, nothing pressed in (alpha 0; a canvas would lose the colours under it). */
-export function printedTexture(canvas, aniso = 8) {
+/** Build a display texture only. The original cover blob stays available unchanged. */
+export function printedTexture(canvas, look, aniso = 8) {
   const { width: W, height: H } = canvas;
   const from = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
   const out = new Uint8Array(from.length);
+  if (look.blendCover !== false) bindPrint(from, W, H, hexToRgb(look.cloth), luminance(look.cloth) < .18);
+  else for (let i = 3; i < from.length; i += 4) from[i] = 0;
   for (let y = 0; y < H; y++) out.set(from.subarray(y * W * 4, (y + 1) * W * 4), (H - 1 - y) * W * 4); // (rows from the bottom up)
-  for (let i = 3; i < out.length; i += 4) out[i] = 0;
   const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat);
   t.colorSpace = THREE.SRGBColorSpace;
   t.minFilter = THREE.LinearMipmapLinearFilter;

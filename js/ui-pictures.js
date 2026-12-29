@@ -4,6 +4,7 @@
 
 import { bindingKind } from './binding.js';
 import { bookDims } from './book3d.js';
+import { coverPicture, printedTexture } from './textures.js';
 import { coverArt, spineArt } from './stamping.js';
 import * as store from './store.js';
 
@@ -124,13 +125,10 @@ export async function coverPic(app, meta, look, h) {
     const blob = await store.getCover(meta.id).catch(() => null);
     const im = blob && (await createImageBitmap(blob).catch(() => null));
     if (im) {
-      const c = blank(h, d.Wc / d.Hc);
-      const s = Math.max(c.width / im.width, c.height / im.height);
-      const x = c.getContext('2d');
-      x.imageSmoothingQuality = 'high';
-      x.drawImage(im, (c.width - im.width * s) / 2, (c.height - im.height * s) / 2, im.width * s, im.height * s);
-      im.close();
-      return c;
+      try {
+        const picture = coverPicture(im, d.Wc / d.Hc, 480);
+        return bound(printedTexture(picture, look), look, h, d.Wc, d.Hc);
+      } finally { im.close() }
     }
   }
   return bound(coverArt(meta, look, d.Wc, d.Hc, 1, 26), look, h, d.Wc, d.Hc);

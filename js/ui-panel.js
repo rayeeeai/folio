@@ -403,7 +403,9 @@ export class PanelUI {
            <datalist id="f-sections">${sectionsOf(app.metas, meta.shelf).map((x) => `<option value="${esc(x)}">`).join('')}</datalist></div></section>
          <section><div class="cloths" role="radiogroup" aria-label="${tr("Colour")}">${cloths.map((c) => `<button type="button" role="radio" class="pic cloth" data-cloth="${c}" data-kind="${bindingKind(look)}" style="--c:${c}" aria-checked="${c === look.cloth}" aria-label="${tr(CLOTH_NAMES[c]) || tr('Its own colour')}" title="${tr(CLOTH_NAMES[c]) || tr('Its own colour')}"></button>`).join('')}</div></section>
          <section><div class="kinds" role="radiogroup" aria-label="${tr("Bound in")}">${this.kinds(bindingKind(look), look.cloth)}<button type="button" class="btn" data-act="material-all">${tr("All books")}</button></div></section>
-         <section><div class="covers" id="d-covers"></div></section>
+         <section><div class="covers" id="d-covers"></div>
+         <div class="line" id="d-blend" hidden><span>${tr('Blend with binding')}</span>
+           <button type="button" class="switch" role="switch" aria-label="${tr('Blend with binding')}"></button></div></section>
          ${meta.text ? `<section><button type="button" class="more" data-act="type">${ICON.type}<span>${tr("Type")}</span>${ICON.right}</button></section>` : ''}
          <section><h3>${tr("Paper")}</h3><div id="pe-book"></div><button type="button" class="btn" data-act="paper-lib"${meta.paper ? '' : ' hidden'}>${tr("Like the others")}</button></section>
          <section><p class="quiet">${esc(meta.fileName || '')}<br>${bytes(meta.size)}, ${meta.pages}${zh ? ' 页' : ' pages'}</p>
@@ -415,8 +417,9 @@ export class PanelUI {
     const still = () => this.panelMode === 'details' && body.contains(cover);
     const cover = q('#d-cover');
     const showCover = async () => {
-      const c = await coverPic(app, meta, meta.look, 116);
-      if (still()) cover.replaceChildren(c);
+      const look = meta.look;
+      const c = await coverPic(app, meta, look, 116);
+      if (still() && meta.look === look) cover.replaceChildren(c);
     };
     showCover();
     let made = false;
@@ -498,13 +501,16 @@ export class PanelUI {
     const app = this.app;
     const q = (sel) => body.querySelector(sel);
     const box = q('#d-covers');
+    const blend = q('#d-blend');
     let turn = 0;
     // its own two covers (the PDF's first page, a stamped one), and its spine in the three ways there are
     const covers = async () => {
       const t = ++turn;
       const { look } = meta;
+      blend.hidden = look.coverMode !== 'image';
+      blend.querySelector('button').setAttribute('aria-checked', String(look.blendCover !== false));
       const pics = [];
-      for (const [mode, name] of [['image', tr("The PDF's first page")], ['cloth', tr('Stamped')]]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
+      for (const [mode, name] of [['image', tr("File cover")], ['cloth', tr('Stamped')]]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
       for (const s of SPINES) pics.push([`data-spine="${s.key}"`, tr(s.label), look.spineStyle === s.key, await spinePic(app, meta, { ...look, spineStyle: s.key }, 104)]);
       if (t !== turn || this.panelMode !== 'details' || !document.contains(box)) return;
       box.replaceChildren(
@@ -527,6 +533,7 @@ export class PanelUI {
       covers();
       showCover();
     };
+    blend.querySelector('button').onclick = () => change({ blendCover: meta.look.blendCover === false });
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (b) change(b.dataset.cover ? { coverMode: b.dataset.cover } : { spineStyle: b.dataset.spine });

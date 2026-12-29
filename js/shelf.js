@@ -466,8 +466,10 @@ export class Shelf {
     if (e.coverState !== 'none') return;
     this.buildModel(e);
     e.coverState = 'loading';
+    const request = e.coverRequest = {};
+    const current = () => e.coverRequest === request && e.coverState === 'loading' && e.mats;
     const finish = (tex) => {
-      if (e.coverState !== 'loading' || !e.mats) return tex.dispose();
+      if (!current()) return tex.dispose();
       e.coverTex = tex;
       setBindingArt(e.mats.cover, e.coverTex);
       e.mats.cover.color.set(0xffffff);
@@ -475,16 +477,16 @@ export class Shelf {
       this.app.invalidate();
     };
     // a typeset cover is stamped into the binding; a PDF's own cover is printed on it
-    const typeset = () => finish(coverArt(e.meta, e.look, e.d.Wc, e.d.Hc, this.app.maxAniso));
+    const typeset = () => current() && finish(coverArt(e.meta, e.look, e.d.Wc, e.d.Hc, this.app.maxAniso));
     if (e.look.coverMode === 'image') {
       store
         .getCover(e.meta.id)
         .then((blob) => (blob ? createImageBitmap(blob) : null))
         .then((img) => {
-          if (img) {
-            finish(printedTexture(coverPicture(img, e.d.Wc / e.d.Hc), this.app.maxAniso));
-            img.close && img.close();
-          } else typeset();
+          if (!img) return typeset();
+          try {
+            if (current()) finish(printedTexture(coverPicture(img, e.d.Wc / e.d.Hc), e.look, this.app.maxAniso));
+          } finally { img.close?.() }
         })
         .catch(typeset);
     } else typeset();

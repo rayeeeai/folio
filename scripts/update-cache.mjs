@@ -4,8 +4,11 @@ import { createHash } from 'node:crypto';
 const root = new URL('../', import.meta.url);
 const path = new URL('sw.js', root);
 const old = readFileSync(path, 'utf8');
-const files = JSON.parse(old.match(/^const FILES = (.*);/m)[1]).filter(x => !x.startsWith('js/study/'));
-files.push(...readdirSync(new URL('js/study/', root)).filter(x => x.endsWith('.js')).sort().map(x=>'js/study/'+x));
+const files = JSON.parse(old.match(/^const FILES = (.*);/m)[1]).filter(x => !x.startsWith('js/') || !x.endsWith('.js'));
+const modules = readdirSync(new URL('js/', root), { recursive: true })
+  .filter(name => name.endsWith('.js'))
+  .map(name => 'js/' + name.replaceAll('\\', '/')).sort();
+files.push(...modules);
 if (!files.includes('css/study.css')) files.push('css/study.css');
 const manifest = old.replace(/^const FILES = .*;/m, 'const FILES = '+JSON.stringify(files)+';')
   .replace(/^const VERSION = .*;/m, 'const VERSION = null;')
