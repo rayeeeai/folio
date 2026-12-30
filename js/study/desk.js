@@ -170,6 +170,7 @@ export class Desk {
     this.notes.fold();
     this.notes.pending = null;
     this.guide.set(null);
+    this.guide.speech.remote.disconnect();
     this.guide.controls.hidden = true;
     this.compare.close();
     this.roomChanged();
@@ -394,9 +395,21 @@ export class Desk {
       ${this.open ? `<section class="speech-settings">
         <button class="btn" data-action="speak">${wasSpeaking?tr('Read again'):tr('Read aloud')} <small>V</small></button>
         <details><summary class="quiet">${tr("Voice and speed")}</summary>
-          <select id="voice-choice" aria-label="${tr("Local voice")}"></select>
+          <label for="voice-choice">${tr("Local voice")}</label>
+          <select id="voice-choice"></select>
           ${range('speechRate',tr('Speech speed'),60,180,10)}
-          <p class="quiet">${tr("Uses local voices only. Tap a line to replay it. Opening settings stops speech.")}</p>
+          <p class="quiet">${tr("Tap a line to replay it. Opening settings stops speech.")}</p>
+          <div id="neutts">
+            <div class="line"><strong>NeuTTS Mini 1</strong><span id="tts-state" role="status" class="quiet"></span></div>
+            <p class="quiet">${tr("Optional SSH tunnel · 127.0.0.1:18765. Connecting sends no text. Reading sends short passages to your server until you close this book. Check your data plan first.")}</p>
+            <label for="tts-speaker">${tr('Mandarin voice')}</label>
+            <select id="tts-speaker">
+              <option value="lin">Lin</option><option value="wei">Wei</option><option value="jun">Jun</option>
+            </select>
+            <input id="tts-key" type="password" aria-label="${tr('Folio access key')}" placeholder="${tr('Folio access key')}" autocomplete="off" maxlength="128" spellcheck="false">
+            <button class="btn" type="button" id="tts-connect"></button>
+            <p class="quiet" id="tts-error" role="alert" hidden></p>
+          </div>
         </details></section>` : ''}
       ${flag ? `<section><h3>${tr("Bookmark position")}</h3>
         <div class="flag-sides">${[tr('Left page'),tr('Right page')].map((name,i)=>`<button data-side="${i}" aria-pressed="${flag.front===!!i}" ${(i?spread.right:spread.left) && (i || this.r.s>0)?'':'disabled'}>${name}</button>`).join('')}</div>
@@ -411,6 +424,40 @@ export class Desk {
     this.statsPanel();
     this.inkStyle();
     this.listVoices();
+    if (this.open) this.speechPanel(speech.remote);
+  }
+
+  speechPanel(remote) {
+    const button=$('tts-connect'), key=$('tts-key'), status=$('tts-state'), error=$('tts-error');
+    const voices=$('tts-speaker');
+    voices.value=remote.speaker;
+    voices.onchange=()=>{ remote.speaker=voices.value };
+    const render=()=>{
+      key.hidden=remote.connected;
+      status.textContent=remote.connected ? tr('Connected · this book') : tr('On device');
+      button.textContent=remote.connected ? tr('Disconnect') : tr('Connect and use for this book');
+      button.disabled=false;
+    };
+    render();
+    button.onclick=async()=>{
+      error.hidden=true;
+      if (remote.connected) {
+        remote.disconnect();
+        return render();
+      }
+      button.disabled=true;
+      status.textContent=tr('Connecting…');
+      const attempt=remote.connect(key.value.trim());
+      key.value='';
+      try {
+        await attempt;
+        if (!button.isConnected || this.ui.panelMode!=='study') remote.disconnect();
+      } catch {
+        error.hidden=false;
+        error.textContent=tr('Check the SSH tunnel, access key and quota. Local reading remains selected.');
+      }
+      render();
+    };
   }
   listVoices() {
     const select=$('voice-choice');

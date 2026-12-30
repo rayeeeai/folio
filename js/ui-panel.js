@@ -76,6 +76,12 @@ export class PanelUI {
 
   closePanel() {
     const was = this.panelMode;
+    if (was === 'study') {
+      const key = $('tts-key');
+      if (key) key.value = '';
+      const remote = this.app.desk.guide.speech.remote;
+      if (!remote.connected) remote.disconnect();
+    }
     if (this.panel.contains(document.activeElement)) document.activeElement.blur(); // (a name being typed is kept)
     this.panel.hidden = true;
     this.panelMode = null;

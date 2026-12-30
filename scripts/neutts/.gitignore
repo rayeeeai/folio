@@ -1,0 +1,7 @@
+__pycache__/
+.env*
+key
+model/
+state/
+*.gguf
+*.tar.gz

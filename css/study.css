@@ -191,5 +191,13 @@ body[data-guided] #tray-mini {visibility:hidden}
 .speech-settings {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .speech-settings details[open] {width:100%}
 .speech-settings small {margin-left:8px}
-#voice-choice {width:100%;border:0;background:var(--fill);color:var(--fg);padding:9px;border-radius:9px;font:inherit}
+#voice-choice, #tts-speaker {width:100%;border:0;background:var(--fill);color:var(--fg);padding:9px;border-radius:9px;font:inherit}
 @media(max-width:400px){#guide-controls button{min-width:35px}#guide-label{padding:0 4px;font-size:13px}}
+
+#reading-strip mark.spoken {background:rgb(255 173 39 / 55%);color:inherit;border-radius:.12em}
+#neutts {margin-top:14px;border-top:1px solid var(--fill);padding-top:8px}
+#neutts .line {gap:10px;flex-wrap:wrap}
+#neutts .quiet {font-size:13px;line-height:1.55}
+#neutts .btn {width:100%;margin-top:12px}
+#tts-speaker, #voice-choice {margin:6px 0}
+#tts-key {width:100%;background:var(--fill);color:inherit;border:0;border-radius:9px;font:inherit;padding:10px;box-sizing:border-box}

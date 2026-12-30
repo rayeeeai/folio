@@ -139,7 +139,20 @@ export class PageLayer {
     if (g.mode !== 'fixed' || !g.value) return;
     const parts = [], s = g.value;
     let at = 0;
-    if (p.info) for (const {a,b,kind} of emphasis(s,p,r.meta.focusTerms)) {
+    const active=g.speech.range;
+    const spans=p.info ? emphasis(s,p,r.meta.focusTerms) : [];
+    // Split the existing emphasis spans at speech boundaries without shifting text.
+    const marks=[];
+    if (active) {
+      const [start,end]=active;
+      for (const span of spans) {
+        if (span.a<start) marks.push({...span,b:Math.min(span.b,start)});
+        if (span.b>end) marks.push({...span,a:Math.max(span.a,end)});
+      }
+      marks.push({a:start,b:end,kind:'spoken'});
+      marks.sort((a,b)=>a.a-b.a);
+    }
+    for (const {a,b,kind} of active ? marks : spans) {
       if (a<at) continue;
       const mark = document.createElement('mark');
       mark.className = kind;

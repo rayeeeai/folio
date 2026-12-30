@@ -1,0 +1,25 @@
+name: folio-neutts
+services:
+  speech:
+    image: folio-neutts:2.1.0
+    pull_policy: never
+    network_mode: none
+    restart: "no"
+    read_only: true
+    user: "${FOLIO_UID:?non-root UID}:${FOLIO_GID:?non-root GID}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.0
+    pids_limit: 64
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    environment:
+      FOLIO_LIMIT_BYTES: "${FOLIO_LIMIT_BYTES:-0}"
+    volumes:
+      - ./state:/state
+      - ./model:/model:ro
+      - ./key:/key:ro
+    logging:
+      driver: "none"

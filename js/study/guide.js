@@ -88,7 +88,8 @@ export class Guide {
       const idx = mark.offset == null ? -1 : this.list.findIndex(u=> u.a<=mark.offset && u.b > mark.offset);
       this.index = idx >= 0 ? idx : this.closest(mark.y);
     } else if (mark?.page === page && !this.nextPage) this.free = mark.y;
-    if (!this.loading && this.nextPage && !this.list.length && this.text?.generatedBody && !this.text.lines.length) {
+    const skipBlank=this.text?.generatedBody || (this.speech.running && r.meta.text && this.text);
+    if (!this.loading && this.nextPage && !this.list.length && skipBlank && !this.text.lines.length) {
       // Skip blank leaves and note-only pages during continuous reading.
       const dir=this.nextPage;
       this.nextPage=0;
